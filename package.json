@@ -1,0 +1,32 @@
+{
+  "name": "wisp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "test": "vitest run",
+    "prepare:core": "node scripts/download-mihomo.mjs",
+    "prepare:core:all": "node scripts/download-mihomo.mjs --target all"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.5.0",
+    "js-yaml": "^4.1.0",
+    "lucide-vue-next": "^0.511.0",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.8",
+    "@tauri-apps/cli": "^2.5.0",
+    "@types/js-yaml": "^4.0.9",
+    "@vitejs/plugin-vue": "^5.2.4",
+    "tailwindcss": "^4.1.8",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.4",
+    "vue-tsc": "^2.2.10"
+  }
+}

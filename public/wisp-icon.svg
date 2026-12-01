@@ -1,0 +1,17 @@
+<svg viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="wisp-icon-bg" x1="8" y1="8" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1D4ED8" />
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="34" fill="url(#wisp-icon-bg)" />
+  <path
+    d="M28.8 45.6L46 84.8L62.4 57.2L78.8 84.8L99.2 43.2"
+    stroke="#FFFFFF"
+    stroke-width="9.6"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <circle cx="99.2" cy="43.2" r="7.2" fill="#FFFFFF" fill-opacity="0.92" />
+</svg>

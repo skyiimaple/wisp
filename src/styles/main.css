@@ -1,0 +1,253 @@
+@import "tailwindcss";
+
+:root {
+  --wisp-canvas: #F3F5F9;
+  --wisp-surface: #FFFFFF;
+  --wisp-rail: #F8FAFC;
+  --wisp-subtle: #EAEEF5;
+  --wisp-border: #E2E8F0;
+  --wisp-border-strong: #CBD5E1;
+  --wisp-ink: #0F172A;
+  --wisp-muted: #64748B;
+  --wisp-on-accent: #FFFFFF;
+  --wisp-fast: #10B981;
+  --wisp-warning: #F59E0B;
+  --wisp-danger: #EF4444;
+
+  /* Default theme accent: Blue */
+  --wisp-accent: #2563EB;
+  --wisp-accent-hover: #1D4ED8;
+  --wisp-accent-soft: #EFF6FF;
+  --wisp-accent-soft-strong: #DBEAFE;
+}
+
+[data-mode="dark"] {
+  --wisp-canvas: #0B0F17;
+  --wisp-surface: #131926;
+  --wisp-rail: #0F1420;
+  --wisp-subtle: #1C2436;
+  --wisp-border: #232D42;
+  --wisp-border-strong: #33415C;
+  --wisp-ink: #F1F5F9;
+  --wisp-muted: #94A3B8;
+  --wisp-on-accent: #FFFFFF;
+  --wisp-fast: #34D399;
+  --wisp-warning: #FBBF24;
+  --wisp-danger: #F87171;
+
+  /* Dark mode default: Blue */
+  --wisp-accent: #3B82F6;
+  --wisp-accent-hover: #60A5FA;
+  --wisp-accent-soft: #172554;
+  --wisp-accent-soft-strong: #1E3A8A;
+}
+
+[data-accent="cyan"] {
+  --wisp-accent: #0891B2;
+  --wisp-accent-hover: #0E7490;
+  --wisp-accent-soft: #ECFEFF;
+  --wisp-accent-soft-strong: #CFFAFE;
+}
+
+[data-mode="dark"][data-accent="cyan"] {
+  --wisp-accent: #06B6D4;
+  --wisp-accent-hover: #22D3EE;
+  --wisp-accent-soft: #083344;
+  --wisp-accent-soft-strong: #164E63;
+}
+
+[data-accent="emerald"] {
+  --wisp-accent: #059669;
+  --wisp-accent-hover: #047857;
+  --wisp-accent-soft: #ECFDF5;
+  --wisp-accent-soft-strong: #D1FAE5;
+}
+
+[data-mode="dark"][data-accent="emerald"] {
+  --wisp-accent: #10B981;
+  --wisp-accent-hover: #34D399;
+  --wisp-accent-soft: #022C22;
+  --wisp-accent-soft-strong: #064E3B;
+}
+
+[data-accent="violet"] {
+  --wisp-accent: #7C3AED;
+  --wisp-accent-hover: #6D28D9;
+  --wisp-accent-soft: #F5F3FF;
+  --wisp-accent-soft-strong: #EDE9FE;
+}
+
+[data-mode="dark"][data-accent="violet"] {
+  --wisp-accent: #8B5CF6;
+  --wisp-accent-hover: #A78BFA;
+  --wisp-accent-soft: #2E1065;
+  --wisp-accent-soft-strong: #4C1D95;
+}
+
+[data-accent="rose"] {
+  --wisp-accent: #E11D48;
+  --wisp-accent-hover: #BE123C;
+  --wisp-accent-soft: #FFF1F2;
+  --wisp-accent-soft-strong: #FFE4E6;
+}
+
+[data-mode="dark"][data-accent="rose"] {
+  --wisp-accent: #F43F5E;
+  --wisp-accent-hover: #FB7185;
+  --wisp-accent-soft: #4C0519;
+  --wisp-accent-soft-strong: #881337;
+}
+
+[data-accent="orange"] {
+  --wisp-accent: #EA580C;
+  --wisp-accent-hover: #C2410C;
+  --wisp-accent-soft: #FFF7ED;
+  --wisp-accent-soft-strong: #FFEDD5;
+}
+
+[data-mode="dark"][data-accent="orange"] {
+  --wisp-accent: #F97316;
+  --wisp-accent-hover: #FB923C;
+  --wisp-accent-soft: #431407;
+  --wisp-accent-soft-strong: #7C2D12;
+}
+
+@theme inline {
+  --color-canvas: var(--wisp-canvas);
+  --color-surface: var(--wisp-surface);
+  --color-rail: var(--wisp-rail);
+  --color-subtle: var(--wisp-subtle);
+  --color-border: var(--wisp-border);
+  --color-border-strong: var(--wisp-border-strong);
+  --color-ink: var(--wisp-ink);
+  --color-muted: var(--wisp-muted);
+  --color-accent: var(--wisp-accent);
+  --color-accent-hover: var(--wisp-accent-hover);
+  --color-accent-soft: var(--wisp-accent-soft);
+  --color-accent-soft-strong: var(--wisp-accent-soft-strong);
+  --color-on-accent: var(--wisp-on-accent);
+  --color-fast: var(--wisp-fast);
+  --color-warning: var(--wisp-warning);
+  --color-danger: var(--wisp-danger);
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Inter", "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #app {
+    height: 100%;
+    font-family: var(--font-sans);
+    background-color: var(--wisp-canvas);
+    color: var(--wisp-ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--wisp-ink) 16%, transparent);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, var(--wisp-ink) 28%, transparent);
+  }
+}
+
+.wisp-ambient {
+  background-image: radial-gradient(
+    640px circle at 92% -10%,
+    color-mix(in srgb, var(--wisp-accent) 10%, transparent),
+    transparent 65%
+  );
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Smooth modal, bottom-sheet, and toast transitions */
+.wisp-modal-enter-active,
+.wisp-modal-leave-active {
+  transition: opacity 0.18s ease;
+}
+
+.wisp-modal-enter-active .wisp-modal-panel,
+.wisp-modal-leave-active .wisp-modal-panel {
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease;
+}
+
+.wisp-modal-enter-from,
+.wisp-modal-leave-to {
+  opacity: 0;
+}
+
+.wisp-modal-enter-from .wisp-modal-panel,
+.wisp-modal-leave-to .wisp-modal-panel {
+  opacity: 0;
+  transform: scale(0.96) translateY(8px);
+}
+
+.wisp-sheet-enter-active,
+.wisp-sheet-leave-active {
+  transition: opacity 0.22s ease;
+}
+
+.wisp-sheet-enter-active .wisp-sheet-panel,
+.wisp-sheet-leave-active .wisp-sheet-panel {
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.wisp-sheet-enter-from,
+.wisp-sheet-leave-to {
+  opacity: 0;
+}
+
+.wisp-sheet-enter-from .wisp-sheet-panel,
+.wisp-sheet-leave-to .wisp-sheet-panel {
+  transform: translateY(100%);
+}
+
+.wisp-toast-enter-active,
+.wisp-toast-leave-active {
+  transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.wisp-toast-enter-from,
+.wisp-toast-leave-to {
+  opacity: 0;
+  transform: translateY(10px) scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wisp-modal-enter-active,
+  .wisp-modal-leave-active,
+  .wisp-modal-enter-active .wisp-modal-panel,
+  .wisp-modal-leave-active .wisp-modal-panel,
+  .wisp-sheet-enter-active,
+  .wisp-sheet-leave-active,
+  .wisp-sheet-enter-active .wisp-sheet-panel,
+  .wisp-sheet-leave-active .wisp-sheet-panel,
+  .wisp-toast-enter-active,
+  .wisp-toast-leave-active {
+    transition: none;
+  }
+}
