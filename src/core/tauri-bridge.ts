@@ -59,6 +59,12 @@ export const tauriBridge = {
     invoke<WispSettings>('set_auto_launch', { enable }),
   setSilentStart: (enable: boolean) =>
     invoke<WispSettings>('set_silent_start', { enable }),
+  enterLightweightMode: () => invoke<void>('enter_lightweight_mode'),
+  setAutoLightweight: (enable: boolean, delayMins?: number) =>
+    invoke<WispSettings>('set_auto_lightweight', {
+      enable,
+      delayMins: delayMins ?? null,
+    }),
   checkCoreRelease: () => invoke<CoreReleaseInfo>('check_core_release'),
 
   onStateChanged: (handler: () => void): Promise<UnlistenFn> =>

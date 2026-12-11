@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import {
   Activity,
   ChevronLeft,
+  Feather,
   FileCode2,
   GitFork,
   Globe,
@@ -15,7 +16,7 @@ import {
 } from 'lucide-vue-next';
 import WispLogo from '@/components/WispLogo.vue';
 import { useWisp } from '@/composables/useWisp';
-import { formatDelay } from '@/core/profile-utils';
+import { formatDelay, getDelayTone } from '@/core/profile-utils';
 import type { NavTab, ProxyMode } from '@/types';
 
 const SIDEBAR_STORAGE_KEY = 'wisp:sidebar-collapsed';
@@ -134,6 +135,7 @@ const {
   toggleSystemProxy,
   toggleTunMode,
   changeMode,
+  enterLightweightMode,
 } = useWisp();
 
 const navItems = computed<{ id: NavTab; label: string; icon: typeof Globe }[]>(() => {
@@ -182,6 +184,17 @@ async function handleCollapsedTunClick(event: Event) {
     'TUN 虚拟网卡',
     settings.value.tunEnabled ? `${settings.value.tunStack} · 已接管` : '未开启',
   );
+}
+
+const DELAY_TEXT_CLASSES = {
+  fast: 'text-fast',
+  warning: 'text-warning',
+  danger: 'text-danger',
+  muted: 'text-muted',
+} as const;
+
+function delayClass(ms?: number): string {
+  return DELAY_TEXT_CLASSES[getDelayTone(ms)];
 }
 
 function handleCollapsedModeClick(event: Event) {
@@ -340,7 +353,7 @@ function handleCollapsedModeClick(event: Event) {
           <span
             v-if="currentActiveNode.delay !== undefined"
             class="text-[10px] font-mono tabular-nums font-medium shrink-0"
-            :class="currentActiveNode.delay === -1 ? 'text-danger' : (currentActiveNode.delay < 150 ? 'text-fast' : (currentActiveNode.delay < 400 ? 'text-warning' : 'text-danger'))"
+            :class="delayClass(currentActiveNode.delay)"
           >
             {{ formatDelay(currentActiveNode.delay) }}
           </span>
@@ -431,6 +444,16 @@ function handleCollapsedModeClick(event: Event) {
             {{ mode.label }}
           </button>
         </div>
+
+        <button
+          type="button"
+          title="关闭主界面，仅保留状态栏图标"
+          class="w-full h-8 px-2.5 rounded-xl border border-border bg-surface hover:border-border-strong hover:bg-canvas text-[12px] text-muted hover:text-ink flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+          @click="enterLightweightMode"
+        >
+          <Feather class="w-3.5 h-3.5 text-accent shrink-0" />
+          <span>进入轻量模式</span>
+        </button>
       </div>
 
       <!-- Collapsed Quick Controls (uniform 36x36 single-column rail) -->
@@ -479,6 +502,19 @@ function handleCollapsedModeClick(event: Event) {
           @blur="hideTooltip"
         >
           {{ currentModeLabel }}
+        </button>
+
+        <button
+          type="button"
+          aria-label="进入轻量模式"
+          class="w-9 h-9 rounded-[10px] border border-transparent text-muted hover:text-accent hover:bg-subtle/80 flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+          @click="enterLightweightMode"
+          @mouseenter="showCollapsedTooltip($event, '进入轻量模式', '关闭主界面，仅留状态栏图标')"
+          @mouseleave="hideTooltip"
+          @focus="showCollapsedTooltip($event, '进入轻量模式', '关闭主界面，仅留状态栏图标')"
+          @blur="hideTooltip"
+        >
+          <Feather class="w-4 h-4" />
         </button>
       </div>
     </div>

@@ -37,6 +37,8 @@ const mockTauriState = {
     autoUpdateIntervalMins: 0,
     autoLaunch: false,
     silentStart: false,
+    autoLightweightMode: false,
+    autoLightweightDelayMins: 10,
   },
   proxies: {
     GLOBAL: { name: 'GLOBAL', type: 'Selector', all: ['LocalNode'], now: 'LocalNode' },
@@ -66,6 +68,15 @@ vi.mock('@/core/tauri-bridge', () => ({
       latestVersion: 'v1.20.0',
       releaseUrl: 'https://github.com/MetaCubeX/mihomo/releases/tag/v1.20.0',
       publishedAt: '2026-11-30T00:00:00Z',
+    })),
+    enterLightweightMode: vi.fn(async () => undefined),
+    setAutoLightweight: vi.fn(async (enable: boolean, delayMins?: number | null) => ({
+      ...mockTauriState.settings,
+      autoLightweightMode: enable,
+      autoLightweightDelayMins:
+        delayMins !== null && delayMins !== undefined
+          ? delayMins
+          : mockTauriState.settings.autoLightweightDelayMins,
     })),
     onStateChanged: vi.fn(async () => () => {}),
   },
@@ -388,5 +399,29 @@ describe('useWisp scenarios & concurrency resilience', () => {
       leafName: '美国-anyt🇺🇸',
       chain: ['美国固定IP', '美国-anyt🇺🇸'],
     });
+  });
+
+  it('supports entering lightweight mode, toggling auto-lightweight, and validating delay minutes', async () => {
+    const wisp = useWisp();
+    setActiveBackend(LOCAL_BACKEND_ID);
+    wisp.settings.value = { ...mockTauriState.settings };
+
+    await wisp.enterLightweightMode();
+    expect(tauriBridge.enterLightweightMode).toHaveBeenCalledTimes(1);
+
+    await wisp.toggleAutoLightweight();
+    expect(tauriBridge.setAutoLightweight).toHaveBeenCalledWith(true);
+    expect(wisp.settings.value.autoLightweightMode).toBe(true);
+
+    await wisp.updateAutoLightweightDelay(15);
+    expect(tauriBridge.setAutoLightweight).toHaveBeenLastCalledWith(true, 15);
+    expect(wisp.settings.value.autoLightweightDelayMins).toBe(15);
+
+    const callsBeforeInvalid = vi.mocked(tauriBridge.setAutoLightweight).mock.calls.length;
+    await wisp.updateAutoLightweightDelay(0);
+    expect(wisp.toastMessage.value?.tone).toBe('error');
+    await wisp.updateAutoLightweightDelay(1441);
+    expect(wisp.toastMessage.value?.tone).toBe('error');
+    expect(vi.mocked(tauriBridge.setAutoLightweight).mock.calls.length).toBe(callsBeforeInvalid);
   });
 });

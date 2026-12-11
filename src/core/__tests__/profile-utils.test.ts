@@ -11,6 +11,7 @@ import {
   formatDelay,
   formatSafeDateTime,
   formatSafeTime,
+  getDelayTone,
   normalizeProviderSubInfo,
   orderProxyGroups,
   parseSubscriptionUserInfo,
@@ -37,6 +38,8 @@ const baseSettings: WispSettings = {
   autoUpdateIntervalMins: 0,
   autoLaunch: false,
   silentStart: false,
+  autoLightweightMode: false,
+  autoLightweightDelayMins: 10,
 };
 
 describe('parseSubscriptionUserInfo', () => {
@@ -106,6 +109,22 @@ describe('formatters and helpers', () => {
     expect(formatDelay(0)).toBe('—');
     expect(formatDelay(-1)).toBe('超时');
     expect(formatDelay(42)).toBe('42 ms');
+  });
+
+  it('classifies delay tones with 250ms fast and 500ms warning thresholds', () => {
+    expect(getDelayTone(undefined)).toBe('muted');
+    expect(getDelayTone(null)).toBe('muted');
+    expect(getDelayTone(0)).toBe('muted');
+    expect(getDelayTone(-1)).toBe('danger');
+    expect(getDelayTone(1)).toBe('fast');
+    expect(getDelayTone(150)).toBe('fast');
+    expect(getDelayTone(234)).toBe('fast');
+    expect(getDelayTone(250)).toBe('fast');
+    expect(getDelayTone(251)).toBe('warning');
+    expect(getDelayTone(400)).toBe('warning');
+    expect(getDelayTone(500)).toBe('warning');
+    expect(getDelayTone(501)).toBe('danger');
+    expect(getDelayTone(963)).toBe('danger');
   });
 
   it('derives readable profile names and shell proxy command', () => {

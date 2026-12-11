@@ -24,6 +24,7 @@ pub struct FetchedSubscription {
     pub body: String,
     pub userinfo: Option<SubscriptionUserInfo>,
     pub filename: Option<String>,
+    pub home_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -43,6 +44,10 @@ fn default_true() -> bool {
 
 fn default_tun_mtu() -> u16 {
     1500
+}
+
+fn default_auto_lightweight_delay_mins() -> u32 {
+    10
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -75,6 +80,10 @@ pub struct UpdateSettingsPayload {
     pub auto_launch: bool,
     #[serde(default)]
     pub silent_start: bool,
+    #[serde(default)]
+    pub auto_lightweight_mode: bool,
+    #[serde(default = "default_auto_lightweight_delay_mins")]
+    pub auto_lightweight_delay_mins: u32,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -143,6 +152,9 @@ fn validate_settings_payload(payload: &UpdateSettingsPayload) -> Result<(), Stri
     if !matches!(payload.tun_stack.as_str(), "mixed" | "system" | "gvisor") {
         return Err(format!("不支持的 TUN 协议栈: {}", payload.tun_stack));
     }
+    if !(1..=1440).contains(&payload.auto_lightweight_delay_mins) {
+        return Err("自动进入轻量模式延迟必须在 1 到 1440 分钟之间".to_string());
+    }
     Ok(())
 }
 
@@ -203,6 +215,21 @@ fn parse_filename_header(header: &str) -> Option<String> {
     None
 }
 
+fn parse_home_url_header(header: &str) -> Option<String> {
+    let trimmed = header.trim();
+    if trimmed.is_empty() || trimmed.chars().any(char::is_whitespace) {
+        return None;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    let rest = lower
+        .strip_prefix("https://")
+        .or_else(|| lower.strip_prefix("http://"))?;
+    if rest.is_empty() || rest.starts_with('/') {
+        return None;
+    }
+    Some(trimmed.to_string())
+}
+
 #[tauri::command]
 pub fn get_core_status(state: State<AppState>) -> CoreStatus {
     state.core.get_status()
@@ -210,44 +237,62 @@ pub fn get_core_status(state: State<AppState>) -> CoreStatus {
 
 #[tauri::command]
 pub async fn mihomo_request(
+    app: AppHandle,
     state: State<'_, AppState>,
     method: String,
     path: String,
     body: Option<serde_json::Value>,
 ) -> Result<serde_json::Value, String> {
-    state.core.api_request(&method, &path, body).await
+    let res = state.core.api_request(&method, &path, body).await;
+    if res.is_ok() && method.eq_ignore_ascii_case("PUT") && path.starts_with("/proxies/") {
+        refresh_tray(&app);
+    }
+    res
 }
 
 #[tauri::command]
-pub async fn start_core(state: State<'_, AppState>) -> Result<CoreStatus, String> {
+pub async fn start_core(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<CoreStatus, String> {
     let settings = load_settings(&state.app_data_dir);
-    state
+    let status = state
         .core
         .start(&state.app_data_dir, &settings, state.resource_dir.as_deref())
-        .await
+        .await;
+    refresh_tray(&app);
+    status
 }
 
 #[tauri::command]
-pub fn stop_core(state: State<AppState>) -> CoreStatus {
+pub fn stop_core(app: AppHandle, state: State<AppState>) -> CoreStatus {
     state.core.stop_sync();
+    refresh_tray(&app);
     state.core.get_status()
 }
 
 #[tauri::command]
-pub async fn restart_core(state: State<'_, AppState>) -> Result<CoreStatus, String> {
+pub async fn restart_core(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<CoreStatus, String> {
     let settings = load_settings(&state.app_data_dir);
-    state
+    let status = state
         .core
         .restart(&state.app_data_dir, &settings, state.resource_dir.as_deref())
-        .await
+        .await;
+    refresh_tray(&app);
+    status
 }
 
 #[tauri::command]
-pub async fn reload_core(state: State<'_, AppState>) -> Result<(), String> {
-    state
+pub async fn reload_core(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let res = state
         .core
         .reload_config(&state.app_data_dir, state.resource_dir.as_deref())
-        .await
+        .await;
+    refresh_tray(&app);
+    res
 }
 
 #[tauri::command]
@@ -288,8 +333,14 @@ pub async fn update_settings(
         auto_update_interval_mins: payload.auto_update_interval_mins,
         auto_launch: payload.auto_launch,
         silent_start: payload.silent_start,
+        auto_lightweight_mode: payload.auto_lightweight_mode,
+        auto_lightweight_delay_mins: payload.auto_lightweight_delay_mins,
         config_version: prev.config_version.max(crate::settings::CURRENT_CONFIG_VERSION),
     };
+
+    if !next.auto_lightweight_mode {
+        state.idle_lightweight.cancel();
+    }
 
     if next.auto_launch != prev.auto_launch || (next.auto_launch && next.silent_start != prev.silent_start) {
         apply_auto_launch(next.auto_launch, next.silent_start)?;
@@ -377,6 +428,12 @@ pub async fn fetch_subscription(url: String) -> Result<FetchedSubscription, Stri
         .and_then(|v| v.to_str().ok())
         .and_then(parse_filename_header);
 
+    let home_url = resp
+        .headers()
+        .get("profile-web-page-url")
+        .and_then(|v| v.to_str().ok())
+        .and_then(parse_home_url_header);
+
     let body = resp
         .text()
         .await
@@ -386,6 +443,7 @@ pub async fn fetch_subscription(url: String) -> Result<FetchedSubscription, Stri
         body,
         userinfo,
         filename,
+        home_url,
     })
 }
 
@@ -455,6 +513,7 @@ pub fn delete_profile(
 
 #[tauri::command]
 pub async fn write_runtime_config(
+    app: AppHandle,
     state: State<'_, AppState>,
     yaml_content: String,
 ) -> Result<(), String> {
@@ -490,6 +549,7 @@ pub async fn write_runtime_config(
     }
     let tun_should_apply_dns = settings.tun_enabled && state.core.is_tun_active().await;
     let _ = apply_tun_dns(&state.app_data_dir, tun_should_apply_dns);
+    refresh_tray(&app);
     Ok(())
 }
 
@@ -844,6 +904,37 @@ pub fn set_silent_start(
 }
 
 #[tauri::command]
+pub fn enter_lightweight_mode(app: AppHandle) {
+    crate::enter_lightweight_mode(&app, true);
+}
+
+#[tauri::command]
+pub fn set_auto_lightweight(
+    app: AppHandle,
+    state: State<AppState>,
+    enable: bool,
+    delay_mins: Option<u32>,
+) -> Result<WispSettings, String> {
+    if let Some(mins) = delay_mins {
+        if !(1..=1440).contains(&mins) {
+            return Err("自动进入轻量模式延迟必须在 1 到 1440 分钟之间".to_string());
+        }
+    }
+    let mut settings = load_settings(&state.app_data_dir);
+    settings.auto_lightweight_mode = enable;
+    if let Some(mins) = delay_mins {
+        settings.auto_lightweight_delay_mins = mins;
+    }
+    if !enable {
+        state.idle_lightweight.cancel();
+    }
+    save_settings(&state.app_data_dir, &settings)?;
+    refresh_tray(&app);
+    let _ = app.emit("wisp://state-changed", ());
+    Ok(settings)
+}
+
+#[tauri::command]
 pub async fn check_core_release(state: State<'_, AppState>) -> Result<CoreReleaseInfo, String> {
     let settings = load_settings(&state.app_data_dir);
     let release_api = "https://api.github.com/repos/MetaCubeX/mihomo/releases/latest";
@@ -947,6 +1038,8 @@ mod tests {
             auto_update_interval_mins: 0,
             auto_launch: false,
             silent_start: false,
+            auto_lightweight_mode: false,
+            auto_lightweight_delay_mins: 10,
         };
         assert!(validate_settings_payload(&valid).is_ok());
 
@@ -957,6 +1050,14 @@ mod tests {
         let mut bad_mtu = valid.clone();
         bad_mtu.tun_mtu = 500;
         assert!(validate_settings_payload(&bad_mtu).is_err());
+
+        let mut bad_delay_zero = valid.clone();
+        bad_delay_zero.auto_lightweight_delay_mins = 0;
+        assert!(validate_settings_payload(&bad_delay_zero).is_err());
+
+        let mut bad_delay_max = valid.clone();
+        bad_delay_max.auto_lightweight_delay_mins = 1441;
+        assert!(validate_settings_payload(&bad_delay_max).is_err());
 
         let mut bad_stack = valid;
         bad_stack.tun_stack = "unknown".to_string();
@@ -976,6 +1077,21 @@ mod tests {
             parse_filename_header("attachment; filename=\"Wisp Sub.yaml\""),
             Some("Wisp Sub.yaml".to_string())
         );
+
+        assert_eq!(
+            parse_home_url_header("https://example.com/dashboard"),
+            Some("https://example.com/dashboard".to_string())
+        );
+        assert_eq!(
+            parse_home_url_header("  http://panel.example.com  "),
+            Some("http://panel.example.com".to_string())
+        );
+        assert_eq!(parse_home_url_header(""), None);
+        assert_eq!(parse_home_url_header("   "), None);
+        assert_eq!(parse_home_url_header("javascript:alert(1)"), None);
+        assert_eq!(parse_home_url_header("https://"), None);
+        assert_eq!(parse_home_url_header("https:///path"), None);
+        assert_eq!(parse_home_url_header("https://example.com/a b"), None);
     }
 
     #[test]

@@ -29,6 +29,7 @@ import {
   formatBytes,
   formatDelay,
   formatSpeed,
+  getDelayTone,
   resolveProxyChain,
 } from '@/core/profile-utils';
 import type { DnsQueryResponse, MihomoConnection, ProxyMode, TrafficTick } from '@/types';
@@ -248,12 +249,15 @@ async function handleTestActiveNode() {
   }
 }
 
+const DELAY_TEXT_CLASSES = {
+  fast: 'text-fast',
+  warning: 'text-warning',
+  danger: 'text-danger',
+  muted: 'text-muted',
+} as const;
+
 function delayClass(ms?: number): string {
-  if (ms === -1) return 'text-danger';
-  if (ms === undefined || ms <= 0) return 'text-muted';
-  if (ms < 150) return 'text-fast';
-  if (ms < 400) return 'text-warning';
-  return 'text-danger';
+  return DELAY_TEXT_CLASSES[getDelayTone(ms)];
 }
 
 async function handleDnsQuery() {

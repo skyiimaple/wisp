@@ -7,6 +7,7 @@ import {
   Database,
   Eraser,
   ExternalLink,
+  Feather,
   FileText,
   Gauge,
   Laptop,
@@ -74,6 +75,9 @@ const {
   triggerGeoUpgrade,
   toggleAutoLaunch,
   toggleSilentStart,
+  enterLightweightMode,
+  toggleAutoLightweight,
+  updateAutoLightweightDelay,
   openUrl,
   showToast,
 } = useWisp();
@@ -109,7 +113,10 @@ const form = reactive({
   tunAutoDetectInterface: settings.value.tunAutoDetectInterface,
   tunStrictRoute: settings.value.tunStrictRoute,
   tunMtu: settings.value.tunMtu,
+  autoLightweightDelayMins: settings.value.autoLightweightDelayMins,
 });
+
+const AUTO_LIGHTWEIGHT_PRESETS = [5, 10, 15, 30, 60] as const;
 
 const prefForm = reactive({
   delayTestUrl: preferences.value.delayTestUrl,
@@ -151,6 +158,7 @@ watch(
     form.tunAutoDetectInterface = s.tunAutoDetectInterface;
     form.tunStrictRoute = s.tunStrictRoute;
     form.tunMtu = s.tunMtu;
+    form.autoLightweightDelayMins = s.autoLightweightDelayMins;
   },
   { immediate: true },
 );
@@ -185,6 +193,11 @@ async function handleSave() {
     showToast('TUN MTU 范围必须在 1280 到 65535 之间', 'error');
     return;
   }
+  const lightweightDelay = Number(form.autoLightweightDelayMins);
+  if (!Number.isInteger(lightweightDelay) || lightweightDelay < 1 || lightweightDelay > 1440) {
+    showToast('自动进入轻量模式延迟必须在 1 到 1440 分钟之间', 'error');
+    return;
+  }
 
   updatePreferences({
     delayTestUrl: prefForm.delayTestUrl,
@@ -203,6 +216,7 @@ async function handleSave() {
       tunAutoDetectInterface: form.tunAutoDetectInterface,
       tunStrictRoute: form.tunStrictRoute,
       tunMtu: mtu,
+      autoLightweightDelayMins: lightweightDelay,
     },
     true,
   );
@@ -749,7 +763,7 @@ async function toggleLogs() {
         <div class="flex items-center justify-between gap-3 pt-2.5 border-t border-border/70">
           <div>
             <div class="text-[13px] font-medium text-ink">静默启动到托盘</div>
-            <div class="text-[12px] text-muted">启动时不弹出主窗口，仅保留系统托盘与 Mihomo 核心在后台运行。</div>
+            <div class="text-[12px] text-muted">启动时不弹出主窗口，直接以轻量模式驻留状态栏，Mihomo 核心在后台运行。</div>
           </div>
           <button
             type="button"
@@ -764,6 +778,80 @@ async function toggleLogs() {
               :class="settings.silentStart ? 'translate-x-4.5' : 'translate-x-1'"
             />
           </button>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2.5 border-t border-border/70">
+          <div>
+            <div class="text-[13px] font-medium text-ink">轻量模式</div>
+            <div class="text-[12px] text-muted">立即关闭主界面与 WebView 渲染进程释放内存，仅保留状态栏图标。</div>
+          </div>
+          <button
+            type="button"
+            class="h-8 inline-flex items-center gap-1.5 px-3 rounded-xl border border-border bg-canvas text-[12px] font-medium text-ink hover:border-accent/50 hover:text-accent cursor-pointer whitespace-nowrap self-start sm:self-center shrink-0"
+            @click="enterLightweightMode"
+          >
+            <Feather class="w-3.5 h-3.5 text-accent" />
+            <span>进入轻量模式</span>
+          </button>
+        </div>
+
+        <div class="space-y-2.5 pt-2.5 border-t border-border/70">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <div class="text-[13px] font-medium text-ink">空闲自动进入轻量模式</div>
+              <div class="text-[12px] text-muted">主窗口失去焦点超过指定时间后自动释放界面，再次从状态栏打开即可恢复。</div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="settings.autoLightweightMode"
+              class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer"
+              :class="settings.autoLightweightMode ? 'bg-accent' : 'bg-border-strong'"
+              @click="toggleAutoLightweight"
+            >
+              <span
+                class="inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform"
+                :class="settings.autoLightweightMode ? 'translate-x-4.5' : 'translate-x-1'"
+              />
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pl-0.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[11px] text-muted">延迟：</span>
+              <button
+                v-for="mins in AUTO_LIGHTWEIGHT_PRESETS"
+                :key="mins"
+                type="button"
+                class="px-2 py-0.5 rounded-md border text-[11px] cursor-pointer transition-colors"
+                :class="form.autoLightweightDelayMins === mins
+                  ? 'border-accent/50 bg-accent-soft text-accent'
+                  : 'border-border bg-canvas text-muted hover:text-ink'"
+                @click="form.autoLightweightDelayMins = mins; updateAutoLightweightDelay(mins)"
+              >
+                {{ mins }} 分钟
+              </button>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <input
+                v-model.number="form.autoLightweightDelayMins"
+                type="number"
+                min="1"
+                max="1440"
+                aria-label="自动进入轻量模式延迟（分钟）"
+                class="w-20 h-7 px-2 text-[12px] font-mono tabular-nums bg-canvas border border-border rounded-lg text-ink focus:outline-none focus:border-accent"
+              />
+              <span class="text-[11px] text-muted">分钟</span>
+              <button
+                type="button"
+                class="h-7 px-2.5 rounded-lg border border-border bg-canvas text-[11px] font-medium text-ink hover:border-accent/50 hover:text-accent cursor-pointer whitespace-nowrap"
+                @click="updateAutoLightweightDelay(form.autoLightweightDelayMins)"
+              >
+                应用
+              </button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -1047,7 +1135,7 @@ async function toggleLogs() {
       <section class="bg-surface border border-border rounded-2xl p-4 space-y-2 text-[12px] text-muted">
         <div class="font-medium text-ink">轻量化运行机制与开源声明</div>
         <p class="leading-relaxed">
-          关闭主窗口后将彻底销毁 WebView 渲染进程以释放内存，后台仅保留系统托盘与内置 Mihomo 单核运行。可通过系统托盘菜单直接开关系统代理、TUN 模式或切换路由模式。
+          关闭主窗口或进入轻量模式后将彻底销毁 WebView 渲染进程以释放内存，后台仅保留系统托盘与内置 Mihomo 单核运行。轻量模式下左键点击状态栏图标可直接打开菜单，支持切换代理节点、开关系统代理或 TUN 模式。
         </p>
         <p class="leading-relaxed">
           内置代理核心基于

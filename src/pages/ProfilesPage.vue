@@ -6,6 +6,7 @@ import {
   Copy,
   ExternalLink,
   FilePlus2,
+  Globe,
   Pencil,
   RefreshCw,
   Trash2,
@@ -54,6 +55,7 @@ const pasteError = ref('');
 
 const editingProfile = ref<ProfileMeta | null>(null);
 const editName = ref('');
+const editHomeUrl = ref('');
 const editYaml = ref('');
 const editError = ref('');
 
@@ -149,6 +151,7 @@ async function openEditModal(profile: ProfileMeta) {
     const raw = await tauriBridge.readProfileRaw(profile.id);
     editingProfile.value = profile;
     editName.value = profile.name;
+    editHomeUrl.value = profile.homeUrl ?? '';
     editYaml.value = raw;
   } catch (err) {
     showToast(err instanceof Error ? err.message : String(err), 'error');
@@ -158,8 +161,18 @@ async function openEditModal(profile: ProfileMeta) {
 async function handleSaveEdit() {
   if (!editingProfile.value) return;
   editError.value = '';
+  const trimmedHomeUrl = editHomeUrl.value.trim();
+  if (trimmedHomeUrl && !/^https?:\/\/\S+/i.test(trimmedHomeUrl)) {
+    editError.value = '主页链接需以 http:// 或 https:// 开头';
+    return;
+  }
   try {
-    await updateExistingProfileYaml(editingProfile.value, editName.value, editYaml.value);
+    await updateExistingProfileYaml(
+      editingProfile.value,
+      editName.value,
+      editYaml.value,
+      trimmedHomeUrl || null,
+    );
     editingProfile.value = null;
   } catch (err) {
     editError.value = err instanceof Error ? err.message : String(err);
@@ -351,29 +364,32 @@ function formatUpdatedAt(ts: number): string {
                 </span>
               </div>
 
-              <div v-if="profile.url" class="flex items-center gap-1.5 mt-1 min-w-0">
+              <div v-if="profile.homeUrl" class="flex items-center gap-1.5 mt-1 min-w-0">
                 <button
                   type="button"
-                  :title="`点击在浏览器中打开：${profile.url}`"
-                  class="inline-flex items-center gap-1 text-[11px] font-mono text-accent hover:underline truncate max-w-full cursor-pointer text-left"
-                  @click="openUrl(profile.url)"
+                  :title="`在浏览器中打开主页：${profile.homeUrl}`"
+                  class="inline-flex items-center gap-1 text-[11px] text-accent hover:underline truncate max-w-full cursor-pointer text-left"
+                  @click="openUrl(profile.homeUrl)"
                 >
-                  <span class="truncate">{{ profile.url }}</span>
+                  <Globe class="w-3 h-3 shrink-0" />
+                  <span class="truncate">{{ profile.homeUrl }}</span>
                   <ExternalLink class="w-3 h-3 shrink-0" />
-                </button>
-                <button
-                  type="button"
-                  title="复制订阅链接"
-                  class="p-1 rounded-md text-muted hover:text-ink hover:bg-subtle cursor-pointer shrink-0"
-                  @click="copyUrl(profile.url)"
-                >
-                  <Copy class="w-3 h-3" />
                 </button>
               </div>
 
-              <p class="text-[11px] text-muted mt-1 tabular-nums">
-                更新于 {{ formatUpdatedAt(profile.updatedAt) }}
-              </p>
+              <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1 text-[11px] text-muted tabular-nums">
+                <span>更新于 {{ formatUpdatedAt(profile.updatedAt) }}</span>
+                <button
+                  v-if="profile.url"
+                  type="button"
+                  title="复制原始订阅链接"
+                  class="inline-flex items-center gap-1 text-muted hover:text-ink cursor-pointer transition-colors"
+                  @click="copyUrl(profile.url)"
+                >
+                  <Copy class="w-3 h-3 shrink-0" />
+                  <span>复制订阅链接</span>
+                </button>
+              </div>
             </div>
 
             <div class="flex items-center gap-1.5 shrink-0">
@@ -502,6 +518,12 @@ function formatUpdatedAt(ts: number): string {
           type="text"
           placeholder="配置名称"
           class="w-full px-3 py-2 text-[13px] bg-canvas border border-border rounded-xl text-ink placeholder:text-muted focus:outline-none focus:border-accent"
+        />
+        <input
+          v-model="editHomeUrl"
+          type="url"
+          placeholder="服务商主页链接（可选，如 https://example.com）"
+          class="w-full px-3 py-2 text-[12px] bg-canvas border border-border rounded-xl text-ink placeholder:text-muted focus:outline-none focus:border-accent"
         />
         <textarea
           v-model="editYaml"

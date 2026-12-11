@@ -20,6 +20,7 @@ import {
   formatBytes,
   formatDelay,
   formatExpireDate,
+  getDelayTone,
   normalizeProviderSubInfo,
   resolveProxyChain,
 } from '@/core/profile-utils';
@@ -362,20 +363,26 @@ const sortLabel = computed(() => {
   return '默认';
 });
 
+const DELAY_TEXT_CLASSES = {
+  fast: 'text-fast',
+  warning: 'text-warning',
+  danger: 'text-danger',
+  muted: 'text-muted/65',
+} as const;
+
+const DELAY_DOT_CLASSES = {
+  fast: 'bg-fast',
+  warning: 'bg-warning',
+  danger: 'bg-danger',
+  muted: 'bg-border-strong',
+} as const;
+
 function delayClass(ms?: number): string {
-  if (ms === -1) return 'text-danger';
-  if (ms === undefined || ms <= 0) return 'text-muted/65';
-  if (ms < 150) return 'text-fast';
-  if (ms < 400) return 'text-warning';
-  return 'text-danger';
+  return DELAY_TEXT_CLASSES[getDelayTone(ms)];
 }
 
 function dotClass(ms?: number): string {
-  if (ms === -1) return 'bg-danger';
-  if (ms === undefined || ms <= 0) return 'bg-border-strong';
-  if (ms < 150) return 'bg-fast';
-  if (ms < 400) return 'bg-warning';
-  return 'bg-danger';
+  return DELAY_DOT_CLASSES[getDelayTone(ms)];
 }
 
 async function handleTestGroup(groupName: string) {
@@ -551,7 +558,7 @@ async function handleHealthcheckProvider(name: string) {
             />
           </div>
 
-          <div class="flex items-center gap-1.5 shrink-0">
+          <div class="flex flex-wrap items-center gap-1.5">
             <template v-if="subView === 'groups'">
               <button
                 type="button"
@@ -568,36 +575,41 @@ async function handleHealthcheckProvider(name: string) {
 
               <button
                 type="button"
-                :title="compactMode ? '切换标准卡片' : '切换紧凑卡片'"
-                class="w-8 h-8 inline-flex items-center justify-center rounded-xl border text-[12px] cursor-pointer transition-colors"
+                :aria-pressed="compactMode"
+                :title="compactMode ? '当前为紧凑视图，点击切换标准卡片' : '切换紧凑视图（隐藏协议标签，展示更多节点）'"
+                class="h-8 inline-flex items-center gap-1 px-2.5 rounded-xl border text-[12px] font-medium cursor-pointer whitespace-nowrap transition-colors"
                 :class="compactMode
                   ? 'border-accent/50 bg-accent-soft text-accent'
                   : 'border-border bg-surface text-muted hover:text-ink hover:bg-subtle'"
                 @click="toggleCompactMode"
               >
-                <LayoutGrid class="w-3.5 h-3.5" />
+                <LayoutGrid class="w-3.5 h-3.5 shrink-0" />
+                <span>紧凑视图</span>
               </button>
 
               <button
                 type="button"
-                :title="hideTimeout ? '显示超时节点' : '隐藏超时节点'"
-                class="w-8 h-8 inline-flex items-center justify-center rounded-xl border text-[12px] cursor-pointer transition-colors"
+                :aria-pressed="hideTimeout"
+                :title="hideTimeout ? '已隐藏测速超时节点（保留当前已选节点），点击显示全部' : '隐藏测速超时的节点'"
+                class="h-8 inline-flex items-center gap-1 px-2.5 rounded-xl border text-[12px] font-medium cursor-pointer whitespace-nowrap transition-colors"
                 :class="hideTimeout
                   ? 'border-accent/50 bg-accent-soft text-accent'
                   : 'border-border bg-surface text-muted hover:text-ink hover:bg-subtle'"
                 @click="hideTimeout = !hideTimeout"
               >
-                <EyeOff v-if="hideTimeout" class="w-3.5 h-3.5" />
-                <Eye v-else class="w-3.5 h-3.5" />
+                <EyeOff v-if="hideTimeout" class="w-3.5 h-3.5 shrink-0" />
+                <Eye v-else class="w-3.5 h-3.5 shrink-0" />
+                <span>隐藏超时</span>
               </button>
 
               <button
                 type="button"
                 :title="allExpanded ? '全部折叠' : '全部展开'"
-                class="w-8 h-8 inline-flex items-center justify-center rounded-xl border border-border bg-surface text-muted hover:text-ink hover:bg-subtle cursor-pointer"
+                class="w-8 lg:w-auto lg:px-2.5 h-8 inline-flex items-center justify-center gap-1 rounded-xl border border-border bg-surface text-[12px] font-medium text-muted hover:text-ink hover:bg-subtle cursor-pointer whitespace-nowrap transition-colors"
                 @click="toggleAllGroups"
               >
-                <ChevronsUpDown class="w-3.5 h-3.5" />
+                <ChevronsUpDown class="w-3.5 h-3.5 shrink-0" />
+                <span class="hidden lg:inline">{{ allExpanded ? '全部折叠' : '全部展开' }}</span>
               </button>
             </template>
 

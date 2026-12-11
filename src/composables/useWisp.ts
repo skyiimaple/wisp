@@ -68,6 +68,8 @@ const settings = ref<WispSettings>({
   autoUpdateIntervalMins: 0,
   autoLaunch: false,
   silentStart: false,
+  autoLightweightMode: false,
+  autoLightweightDelayMins: 10,
 });
 const tunPrivilege = ref<TunPrivilegeStatus>({
   supported: true,
@@ -798,6 +800,7 @@ async function importSubscriptionUrl(url: string, customName?: string) {
       id: createProfileId(),
       name: customName?.trim() || deriveProfileName(url, fetched.filename),
       url: url.trim(),
+      homeUrl: fetched.homeUrl,
       updatedAt: Date.now(),
       userinfo: fetched.userinfo,
     };
@@ -830,6 +833,7 @@ async function importRawYamlProfile(name: string, rawYaml: string) {
       id: createProfileId(),
       name: name.trim() || '本地配置',
       url: null,
+      homeUrl: null,
       updatedAt: Date.now(),
       userinfo: null,
     };
@@ -857,6 +861,7 @@ async function updateExistingProfileYaml(
   profile: ProfileMeta,
   newName: string,
   rawYaml: string,
+  newHomeUrl?: string | null,
 ) {
   loading.value = true;
   try {
@@ -864,6 +869,7 @@ async function updateExistingProfileYaml(
     const updatedMeta: ProfileMeta = {
       ...profile,
       name: newName.trim() || profile.name,
+      homeUrl: newHomeUrl !== undefined ? newHomeUrl : (profile.homeUrl ?? null),
       updatedAt: Date.now(),
     };
     profiles.value = await tauriBridge.saveProfileRaw(updatedMeta, rawYaml);
@@ -909,6 +915,7 @@ async function refreshProfile(profile: ProfileMeta, silent = false) {
     const compiled = buildRuntimeYaml(fetched.body, settings.value);
     const updatedMeta: ProfileMeta = {
       ...profile,
+      homeUrl: fetched.homeUrl ?? profile.homeUrl ?? null,
       updatedAt: Date.now(),
       userinfo: fetched.userinfo ?? profile.userinfo,
     };
@@ -1259,6 +1266,49 @@ async function toggleSilentStart() {
   }
 }
 
+async function enterLightweightMode() {
+  try {
+    await tauriBridge.enterLightweightMode();
+  } catch (err) {
+    showToast(err instanceof Error ? err.message : String(err), 'error');
+  }
+}
+
+async function toggleAutoLightweight() {
+  if (isRemoteMode.value) {
+    showToast('远端后端模式下不支持修改桌面轻量模式设置', 'error');
+    return;
+  }
+  try {
+    settings.value = await tauriBridge.setAutoLightweight(!settings.value.autoLightweightMode);
+    showToast(
+      settings.value.autoLightweightMode
+        ? `已开启自动轻量模式（无操作 ${settings.value.autoLightweightDelayMins} 分钟后释放界面）`
+        : '已关闭自动进入轻量模式',
+    );
+  } catch (err) {
+    showToast(err instanceof Error ? err.message : String(err), 'error');
+  }
+}
+
+async function updateAutoLightweightDelay(delayMins: number) {
+  if (isRemoteMode.value) {
+    showToast('远端后端模式下不支持修改桌面轻量模式设置', 'error');
+    return;
+  }
+  const mins = Number(delayMins);
+  if (!Number.isInteger(mins) || mins < 1 || mins > 1440) {
+    showToast('自动进入轻量模式延迟必须在 1 到 1440 分钟之间', 'error');
+    return;
+  }
+  try {
+    settings.value = await tauriBridge.setAutoLightweight(settings.value.autoLightweightMode, mins);
+    showToast(`已将自动进入轻量模式延迟设为 ${mins} 分钟`);
+  } catch (err) {
+    showToast(err instanceof Error ? err.message : String(err), 'error');
+  }
+}
+
 export function useWisp() {
   return {
     activeTab,
@@ -1336,6 +1386,9 @@ export function useWisp() {
     triggerGeoUpgrade,
     toggleAutoLaunch,
     toggleSilentStart,
+    enterLightweightMode,
+    toggleAutoLightweight,
+    updateAutoLightweightDelay,
     showToast,
   };
 }

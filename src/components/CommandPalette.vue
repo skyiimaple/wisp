@@ -4,6 +4,7 @@ import {
   Activity,
   CornerDownLeft,
   Eraser,
+  Feather,
   FileCode2,
   GitFork,
   Globe,
@@ -51,6 +52,8 @@ const {
   runConnectivityCheck,
   checkCoreUpdate,
   triggerGeoUpgrade,
+  enterLightweightMode,
+  toggleAutoLightweight,
 } = useWisp();
 
 const { resolvedMode, setThemeColor, setThemeMode } = useTheme();
@@ -180,6 +183,30 @@ const actions = computed<PaletteAction[]>(() => {
       icon: Network,
       run: () => changeMode('direct'),
     },
+    {
+      id: 'enter-lightweight-mode',
+      group: '快捷控制',
+      label: '进入轻量模式（关闭主界面）',
+      hint: '仅留状态栏',
+      keywords: 'lightweight 轻量 托盘 状态栏 关闭主界面 内存',
+      icon: Feather,
+      run: () => enterLightweightMode(),
+    },
+    ...(!isRemoteMode.value
+      ? [
+          {
+            id: 'toggle-auto-lightweight',
+            group: '快捷控制',
+            label: settings.value.autoLightweightMode
+              ? '关闭空闲自动轻量模式'
+              : '开启空闲自动轻量模式',
+            hint: `${settings.value.autoLightweightDelayMins} 分钟`,
+            keywords: 'auto lightweight 自动 轻量 空闲 休眠 内存',
+            icon: Feather,
+            run: () => toggleAutoLightweight(),
+          },
+        ]
+      : []),
     ...(!isRemoteMode.value
       ? [
           {

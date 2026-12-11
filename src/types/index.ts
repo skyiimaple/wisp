@@ -47,6 +47,8 @@ export interface WispSettings {
   autoUpdateIntervalMins: number;
   autoLaunch: boolean;
   silentStart: boolean;
+  autoLightweightMode: boolean;
+  autoLightweightDelayMins: number;
 }
 
 export interface SubscriptionUserInfo {
@@ -60,6 +62,7 @@ export interface ProfileMeta {
   id: string;
   name: string;
   url: string | null;
+  homeUrl?: string | null;
   updatedAt: number;
   userinfo: SubscriptionUserInfo | null;
 }
@@ -68,6 +71,7 @@ export interface FetchedSubscription {
   body: string;
   userinfo: SubscriptionUserInfo | null;
   filename: string | null;
+  homeUrl: string | null;
 }
 
 export interface AppPaths {

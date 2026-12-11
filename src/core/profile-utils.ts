@@ -185,6 +185,19 @@ export function formatDelay(ms?: number | null): string {
   return `${ms} ms`;
 }
 
+export type DelayTone = 'fast' | 'warning' | 'danger' | 'muted';
+
+/**
+ * Classify a proxy latency measurement (ms) into a semantic UI tone.
+ */
+export function getDelayTone(ms?: number | null): DelayTone {
+  if (ms === -1) return 'danger';
+  if (ms === undefined || ms === null || ms <= 0) return 'muted';
+  if (ms <= 250) return 'fast';
+  if (ms <= 500) return 'warning';
+  return 'danger';
+}
+
 export function formatExpireDate(unixSeconds?: number | null): string | null {
   if (!unixSeconds || unixSeconds <= 0) return null;
   const date = new Date(unixSeconds * 1000);

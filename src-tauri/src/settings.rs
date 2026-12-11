@@ -16,6 +16,10 @@ fn default_tun_mtu() -> u16 {
     1500
 }
 
+fn default_auto_lightweight_delay_mins() -> u32 {
+    10
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WispSettings {
@@ -47,6 +51,10 @@ pub struct WispSettings {
     #[serde(default)]
     pub silent_start: bool,
     #[serde(default)]
+    pub auto_lightweight_mode: bool,
+    #[serde(default = "default_auto_lightweight_delay_mins")]
+    pub auto_lightweight_delay_mins: u32,
+    #[serde(default)]
     pub config_version: u8,
 }
 
@@ -70,6 +78,8 @@ impl Default for WispSettings {
             auto_update_interval_mins: 0,
             auto_launch: false,
             silent_start: false,
+            auto_lightweight_mode: false,
+            auto_lightweight_delay_mins: default_auto_lightweight_delay_mins(),
             config_version: CURRENT_CONFIG_VERSION,
         }
     }
@@ -90,6 +100,8 @@ pub struct ProfileMeta {
     pub id: String,
     pub name: String,
     pub url: Option<String>,
+    #[serde(default)]
+    pub home_url: Option<String>,
     pub updated_at: u64,
     pub userinfo: Option<SubscriptionUserInfo>,
 }
@@ -171,6 +183,8 @@ mod tests {
         assert_eq!(loaded.tun_mtu, 1500);
         assert!(!loaded.auto_launch);
         assert!(!loaded.silent_start);
+        assert!(!loaded.auto_lightweight_mode);
+        assert_eq!(loaded.auto_lightweight_delay_mins, 10);
         assert_eq!(loaded.config_version, CURRENT_CONFIG_VERSION);
 
         let _ = fs::remove_dir_all(&tmp);
@@ -228,5 +242,20 @@ mod tests {
         assert!(!loaded.tun_strict_route);
 
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn deserializes_legacy_profile_meta_without_home_url() {
+        let legacy_json = r#"{
+            "id": "p1",
+            "name": "Example",
+            "url": "https://sub.example.com/api/v1/client/token",
+            "updatedAt": 1700000000000,
+            "userinfo": null
+        }"#;
+
+        let parsed: ProfileMeta = serde_json::from_str(legacy_json).expect("should deserialize");
+        assert_eq!(parsed.id, "p1");
+        assert_eq!(parsed.home_url, None);
     }
 }

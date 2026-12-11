@@ -374,6 +374,18 @@ impl CoreManager {
             .await
     }
 
+    /// Select an outbound node inside a Mihomo proxy group.
+    pub async fn select_proxy(&self, group: &str, name: &str) -> Result<(), String> {
+        let encoded_group = percent_encode_path_segment(group);
+        self.api_request(
+            "PUT",
+            &format!("/proxies/{encoded_group}"),
+            Some(serde_json::json!({ "name": name })),
+        )
+        .await?;
+        Ok(())
+    }
+
     pub async fn api_request(
         &self,
         method: &str,
@@ -1034,5 +1046,37 @@ mod tests {
         {
             assert!(bundled.is_some(), "expected bundled sidecar binary on target platform");
         }
+    }
+}
+
+/// Percent-encode a single URL path segment (RFC 3986 unreserved characters preserved).
+pub fn percent_encode_path_segment(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for byte in input.as_bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(*byte, b'-' | b'_' | b'.' | b'~') {
+            out.push(*byte as char);
+        } else {
+            out.push_str(&format!("%{:02X}", byte));
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod encode_tests {
+    use super::percent_encode_path_segment;
+
+    #[test]
+    fn encodes_ascii_spaces_slashes_cjk_and_emoji_in_path_segments() {
+        assert_eq!(percent_encode_path_segment("GLOBAL"), "GLOBAL");
+        assert_eq!(percent_encode_path_segment("a-b_c.d~1"), "a-b_c.d~1");
+        assert_eq!(
+            percent_encode_path_segment("Proxy Group/1"),
+            "Proxy%20Group%2F1"
+        );
+        assert_eq!(
+            percent_encode_path_segment("节点选择🇺🇸"),
+            "%E8%8A%82%E7%82%B9%E9%80%89%E6%8B%A9%F0%9F%87%BA%F0%9F%87%B8"
+        );
     }
 }
