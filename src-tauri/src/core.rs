@@ -141,7 +141,8 @@ impl CoreManager {
                         "socks-port": 0
                     })
                 };
-                let _ = tokio::time::timeout(Duration::from_secs(1), self.patch_configs(patch)).await;
+                let _ =
+                    tokio::time::timeout(Duration::from_secs(1), self.patch_configs(patch)).await;
             }
         }
         let _ = self.stop_sync();
@@ -260,7 +261,11 @@ impl CoreManager {
         Ok(self.get_status())
     }
 
-    async fn inspect_runtime_conflicts(&self, app_data_dir: &Path, settings: &WispSettings) -> Option<String> {
+    async fn inspect_runtime_conflicts(
+        &self,
+        app_data_dir: &Path,
+        settings: &WispSettings,
+    ) -> Option<String> {
         let cfg = self.api_request("GET", "/configs", None).await.ok()?;
         let actual_mixed = cfg.get("mixed-port").and_then(|v| v.as_u64()).unwrap_or(0);
         let tun_obj = cfg.get("tun");
@@ -443,7 +448,12 @@ impl CoreManager {
         (guard.port, guard.secret.clone(), running)
     }
 
-    async fn wait_for_ready(&self, app_data_dir: &Path, port: u16, secret: &str) -> Result<String, String> {
+    async fn wait_for_ready(
+        &self,
+        app_data_dir: &Path,
+        port: u16,
+        secret: &str,
+    ) -> Result<String, String> {
         let url = format!("http://127.0.0.1:{port}/version");
         for _ in 0..30 {
             if let Ok(resp) = self.client.get(&url).bearer_auth(secret).send().await {
@@ -457,8 +467,9 @@ impl CoreManager {
                 }
             }
             if !self.is_alive() {
-                let detail = read_last_mihomo_error(app_data_dir)
-                    .unwrap_or_else(|| "Mihomo exited unexpectedly on startup. Check mihomo.log.".to_string());
+                let detail = read_last_mihomo_error(app_data_dir).unwrap_or_else(|| {
+                    "Mihomo exited unexpectedly on startup. Check mihomo.log.".to_string()
+                });
                 return Err(detail);
             }
             tokio::time::sleep(Duration::from_millis(100)).await;
@@ -500,7 +511,9 @@ fn cleanup_stale_wisp_mihomo(app_data_dir: &Path) {
             }
             #[cfg(target_os = "windows")]
             {
-                let _ = Command::new("taskkill").args(["/PID", pid_trimmed, "/F"]).status();
+                let _ = Command::new("taskkill")
+                    .args(["/PID", pid_trimmed, "/F"])
+                    .status();
             }
         }
         let _ = fs::remove_file(&pid_path);
@@ -737,11 +750,7 @@ pub fn ensure_default_runtime_config(
 pub fn build_minimal_runtime_yaml(settings: &WispSettings) -> String {
     let mut base = format!(
         "mixed-port: {}\nallow-lan: {}\nmode: {}\nlog-level: {}\nipv6: {}\ngeodata-mode: false\n",
-        settings.mixed_port,
-        settings.allow_lan,
-        settings.mode,
-        settings.log_level,
-        settings.ipv6
+        settings.mixed_port, settings.allow_lan, settings.mode, settings.log_level, settings.ipv6
     );
     if settings.tun_enabled {
         let stack = match settings.tun_stack.as_str() {
@@ -830,7 +839,10 @@ pub fn check_tun_privilege(custom_path: Option<&str>, app_data_dir: &Path) -> Tu
     }
 }
 
-fn prepare_local_mihomo_copy(custom_path: Option<&str>, app_data_dir: &Path) -> Result<PathBuf, String> {
+fn prepare_local_mihomo_copy(
+    custom_path: Option<&str>,
+    app_data_dir: &Path,
+) -> Result<PathBuf, String> {
     let source = detect_mihomo_binary(custom_path, app_data_dir)
         .ok_or_else(|| "未找到 Mihomo 内核二进制文件，请先在设置中配置内核路径。".to_string())?;
 
@@ -872,7 +884,8 @@ pub fn grant_tun_privilege(
         let escaped = escape_single_quotes(&bin_str);
         let shell_cmd = format!("chown root:admin '{escaped}' && chmod 4755 '{escaped}'");
         let script_arg = shell_cmd.replace('\\', "\\\\").replace('"', "\\\"");
-        let apple_script = format!("do shell script \"{script_arg}\" with administrator privileges");
+        let apple_script =
+            format!("do shell script \"{script_arg}\" with administrator privileges");
         let output = Command::new("osascript")
             .arg("-e")
             .arg(&apple_script)
@@ -1044,7 +1057,10 @@ mod tests {
         if cfg!(all(target_os = "macos", target_arch = "aarch64"))
             || cfg!(all(target_os = "windows", target_arch = "x86_64"))
         {
-            assert!(bundled.is_some(), "expected bundled sidecar binary on target platform");
+            assert!(
+                bundled.is_some(),
+                "expected bundled sidecar binary on target platform"
+            );
         }
     }
 }

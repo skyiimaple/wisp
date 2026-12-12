@@ -4,9 +4,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::image::Image;
-use tauri::menu::{
-    CheckMenuItem, Menu, MenuBuilder, MenuItem, PredefinedMenuItem, SubmenuBuilder,
-};
+use tauri::menu::{CheckMenuItem, Menu, MenuBuilder, MenuItem, PredefinedMenuItem, SubmenuBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -145,17 +143,14 @@ pub fn format_tray_tooltip(
 }
 
 fn is_selectable_group_type(kind: &str) -> bool {
-    matches!(
-        kind,
-        "Selector" | "URLTest" | "Fallback" | "LoadBalance"
-    )
+    matches!(kind, "Selector" | "URLTest" | "Fallback" | "LoadBalance")
 }
 
-fn extract_node_delay(proxies_map: &serde_json::Map<String, Value>, node_name: &str) -> Option<u64> {
-    let history = proxies_map
-        .get(node_name)?
-        .get("history")?
-        .as_array()?;
+fn extract_node_delay(
+    proxies_map: &serde_json::Map<String, Value>,
+    node_name: &str,
+) -> Option<u64> {
+    let history = proxies_map.get(node_name)?.get("history")?.as_array()?;
     let last_delay = history.last()?.get("delay")?.as_u64()?;
     if last_delay > 0 {
         Some(last_delay)
@@ -242,10 +237,7 @@ pub fn parse_tray_proxy_snapshot(
         if all.is_empty() {
             continue;
         }
-        let now = val
-            .get("now")
-            .and_then(|v| v.as_str())
-            .map(str::to_string);
+        let now = val.get("now").and_then(|v| v.as_str()).map(str::to_string);
         selectable.insert(
             name,
             ParsedGroup {
@@ -406,8 +398,12 @@ pub fn parse_tray_proxy_snapshot(
             let chosen_names: Vec<String> = if total_nodes <= MAX_TRAY_NODES_PER_GROUP {
                 g.all.clone()
             } else {
-                let mut slice: Vec<String> =
-                    g.all.iter().take(MAX_TRAY_NODES_PER_GROUP - 1).cloned().collect();
+                let mut slice: Vec<String> = g
+                    .all
+                    .iter()
+                    .take(MAX_TRAY_NODES_PER_GROUP - 1)
+                    .cloned()
+                    .collect();
                 let active_in_prefix = g
                     .now
                     .as_deref()
@@ -651,9 +647,7 @@ pub async fn refresh_tray_now(app: &AppHandle) {
     let settings = load_settings(&state.app_data_dir);
 
     if !state.core.get_status().running {
-        state
-            .tray
-            .set_cached_snapshot(TrayProxySnapshot::default());
+        state.tray.set_cached_snapshot(TrayProxySnapshot::default());
         apply_tray_menu_cached(app);
         return;
     }
@@ -675,7 +669,8 @@ pub async fn refresh_tray_now(app: &AppHandle) {
 
     if let Ok(Ok(proxies_json)) = proxies_res {
         let rules_json = rules_res.ok().and_then(|res| res.ok());
-        let snapshot = parse_tray_proxy_snapshot(&proxies_json, rules_json.as_ref(), &settings.mode);
+        let snapshot =
+            parse_tray_proxy_snapshot(&proxies_json, rules_json.as_ref(), &settings.mode);
         state.tray.set_cached_snapshot(snapshot);
     } else {
         let mut prev = state.tray.cached_snapshot();
@@ -703,7 +698,11 @@ pub fn setup_tray(app: &AppHandle, initial_lightweight: bool) -> tauri::Result<(
     let snapshot = state.tray.cached_snapshot();
     let (menu, menu_map) = build_tray_menu(app, &settings, initial_lightweight, &snapshot)?;
     state.tray.set_proxy_menu_map(menu_map);
-    let tooltip = format_tray_tooltip(&settings, initial_lightweight, snapshot.active_leaf.as_deref());
+    let tooltip = format_tray_tooltip(
+        &settings,
+        initial_lightweight,
+        snapshot.active_leaf.as_deref(),
+    );
     let icon = Image::from_bytes(include_bytes!("../icons/tray-icon.png"))?;
 
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
@@ -770,10 +769,8 @@ pub fn setup_tray(app: &AppHandle, initial_lightweight: bool) -> tauri::Result<(
                     let mut settings = load_settings(&state.app_data_dir);
                     let next = !settings.tun_enabled;
                     if next {
-                        let priv_status = check_tun_privilege(
-                            settings.core_path.as_deref(),
-                            &state.app_data_dir,
-                        );
+                        let priv_status =
+                            check_tun_privilege(settings.core_path.as_deref(), &state.app_data_dir);
                         if !priv_status.authorized {
                             open_main_window(&handle);
                             return;
@@ -801,7 +798,11 @@ pub fn setup_tray(app: &AppHandle, initial_lightweight: bool) -> tauri::Result<(
                         if state.core.patch_configs(patch).await.is_err() {
                             let _ = state
                                 .core
-                                .restart(&state.app_data_dir, &settings, state.resource_dir.as_deref())
+                                .restart(
+                                    &state.app_data_dir,
+                                    &settings,
+                                    state.resource_dir.as_deref(),
+                                )
                                 .await;
                         }
                         if next {
@@ -992,11 +993,8 @@ mod tests {
             }),
         );
 
-        let snap = parse_tray_proxy_snapshot(
-            &serde_json::json!({ "proxies": proxies_obj }),
-            None,
-            "rule",
-        );
+        let snap =
+            parse_tray_proxy_snapshot(&serde_json::json!({ "proxies": proxies_obj }), None, "rule");
         assert_eq!(snap.groups.len(), 1);
         assert_eq!(snap.groups[0].total_nodes, 80);
         assert_eq!(snap.groups[0].nodes.len(), MAX_TRAY_NODES_PER_GROUP);

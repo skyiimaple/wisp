@@ -251,14 +251,15 @@ pub async fn mihomo_request(
 }
 
 #[tauri::command]
-pub async fn start_core(
-    app: AppHandle,
-    state: State<'_, AppState>,
-) -> Result<CoreStatus, String> {
+pub async fn start_core(app: AppHandle, state: State<'_, AppState>) -> Result<CoreStatus, String> {
     let settings = load_settings(&state.app_data_dir);
     let status = state
         .core
-        .start(&state.app_data_dir, &settings, state.resource_dir.as_deref())
+        .start(
+            &state.app_data_dir,
+            &settings,
+            state.resource_dir.as_deref(),
+        )
         .await;
     refresh_tray(&app);
     status
@@ -279,7 +280,11 @@ pub async fn restart_core(
     let settings = load_settings(&state.app_data_dir);
     let status = state
         .core
-        .restart(&state.app_data_dir, &settings, state.resource_dir.as_deref())
+        .restart(
+            &state.app_data_dir,
+            &settings,
+            state.resource_dir.as_deref(),
+        )
         .await;
     refresh_tray(&app);
     status
@@ -335,14 +340,18 @@ pub async fn update_settings(
         silent_start: payload.silent_start,
         auto_lightweight_mode: payload.auto_lightweight_mode,
         auto_lightweight_delay_mins: payload.auto_lightweight_delay_mins,
-        config_version: prev.config_version.max(crate::settings::CURRENT_CONFIG_VERSION),
+        config_version: prev
+            .config_version
+            .max(crate::settings::CURRENT_CONFIG_VERSION),
     };
 
     if !next.auto_lightweight_mode {
         state.idle_lightweight.cancel();
     }
 
-    if next.auto_launch != prev.auto_launch || (next.auto_launch && next.silent_start != prev.silent_start) {
+    if next.auto_launch != prev.auto_launch
+        || (next.auto_launch && next.silent_start != prev.silent_start)
+    {
         apply_auto_launch(next.auto_launch, next.silent_start)?;
     }
 
@@ -413,7 +422,10 @@ pub async fn fetch_subscription(url: String) -> Result<FetchedSubscription, Stri
         .map_err(|e| format!("Failed to fetch subscription: {e}"))?;
 
     if !resp.status().is_success() {
-        return Err(format!("Subscription server returned HTTP {}", resp.status()));
+        return Err(format!(
+            "Subscription server returned HTTP {}",
+            resp.status()
+        ));
     }
 
     let userinfo = resp
@@ -460,12 +472,10 @@ pub fn save_profile_raw(
 ) -> Result<Vec<ProfileMeta>, String> {
     validate_profile_id(&meta.id)?;
     let profiles_dir = state.app_data_dir.join("profiles");
-    fs::create_dir_all(&profiles_dir)
-        .map_err(|e| format!("Failed to create profiles dir: {e}"))?;
+    fs::create_dir_all(&profiles_dir).map_err(|e| format!("Failed to create profiles dir: {e}"))?;
 
     let yaml_path = profiles_dir.join(format!("{}.yaml", meta.id));
-    fs::write(&yaml_path, raw_yaml)
-        .map_err(|e| format!("Failed to write profile YAML: {e}"))?;
+    fs::write(&yaml_path, raw_yaml).map_err(|e| format!("Failed to write profile YAML: {e}"))?;
 
     let mut profiles = load_profiles(&state.app_data_dir);
     if let Some(existing) = profiles.iter_mut().find(|p| p.id == meta.id) {
@@ -480,7 +490,10 @@ pub fn save_profile_raw(
 #[tauri::command]
 pub fn read_profile_raw(state: State<AppState>, id: String) -> Result<String, String> {
     validate_profile_id(&id)?;
-    let yaml_path = state.app_data_dir.join("profiles").join(format!("{id}.yaml"));
+    let yaml_path = state
+        .app_data_dir
+        .join("profiles")
+        .join(format!("{id}.yaml"));
     fs::read_to_string(&yaml_path).map_err(|e| format!("Failed to read profile {id}: {e}"))
 }
 
@@ -491,7 +504,10 @@ pub fn delete_profile(
     id: String,
 ) -> Result<Vec<ProfileMeta>, String> {
     validate_profile_id(&id)?;
-    let yaml_path = state.app_data_dir.join("profiles").join(format!("{id}.yaml"));
+    let yaml_path = state
+        .app_data_dir
+        .join("profiles")
+        .join(format!("{id}.yaml"));
     if yaml_path.exists() {
         let _ = fs::remove_file(&yaml_path);
     }
@@ -533,7 +549,11 @@ pub async fn write_runtime_config(
         {
             state
                 .core
-                .restart(&state.app_data_dir, &settings, state.resource_dir.as_deref())
+                .restart(
+                    &state.app_data_dir,
+                    &settings,
+                    state.resource_dir.as_deref(),
+                )
                 .await?;
         } else {
             state
@@ -544,7 +564,11 @@ pub async fn write_runtime_config(
     } else {
         let _ = state
             .core
-            .start(&state.app_data_dir, &settings, state.resource_dir.as_deref())
+            .start(
+                &state.app_data_dir,
+                &settings,
+                state.resource_dir.as_deref(),
+            )
             .await;
     }
     let tun_should_apply_dns = settings.tun_enabled && state.core.is_tun_active().await;
@@ -598,7 +622,11 @@ pub async fn grant_tun_privilege(
         if state.core.get_status().running {
             let _ = state
                 .core
-                .restart(&state.app_data_dir, &settings, state.resource_dir.as_deref())
+                .restart(
+                    &state.app_data_dir,
+                    &settings,
+                    state.resource_dir.as_deref(),
+                )
                 .await;
         }
         refresh_tray(&app);
@@ -638,7 +666,8 @@ pub async fn set_tun_enabled(
 ) -> Result<WispSettings, String> {
     let mut settings = load_settings(&state.app_data_dir);
     if enable {
-        let priv_status = core_check_tun_privilege(settings.core_path.as_deref(), &state.app_data_dir);
+        let priv_status =
+            core_check_tun_privilege(settings.core_path.as_deref(), &state.app_data_dir);
         if !priv_status.authorized {
             return Err("TUN_PERMISSION_REQUIRED".to_string());
         }
@@ -667,7 +696,11 @@ pub async fn set_tun_enabled(
         if state.core.patch_configs(patch).await.is_err() {
             state
                 .core
-                .restart(&state.app_data_dir, &settings, state.resource_dir.as_deref())
+                .restart(
+                    &state.app_data_dir,
+                    &settings,
+                    state.resource_dir.as_deref(),
+                )
                 .await?;
         }
 
@@ -782,7 +815,9 @@ pub fn open_external_url(url: String) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     let status = Command::new("open").arg(trimmed).status();
     #[cfg(target_os = "windows")]
-    let status = Command::new("cmd").args(["/C", "start", "", trimmed]).status();
+    let status = Command::new("cmd")
+        .args(["/C", "start", "", trimmed])
+        .status();
     #[cfg(all(unix, not(target_os = "macos")))]
     let status = Command::new("xdg-open").arg(trimmed).status();
 
@@ -941,7 +976,8 @@ pub async fn check_core_release(state: State<'_, AppState>) -> Result<CoreReleas
 
     let mut clients: Vec<reqwest::Client> = Vec::new();
     if state.core.get_status().running {
-        if let Ok(proxy) = reqwest::Proxy::all(format!("http://127.0.0.1:{}", settings.mixed_port)) {
+        if let Ok(proxy) = reqwest::Proxy::all(format!("http://127.0.0.1:{}", settings.mixed_port))
+        {
             if let Ok(proxied) = reqwest::Client::builder()
                 .timeout(Duration::from_secs(8))
                 .user_agent("Wisp/0.1")
@@ -1002,6 +1038,45 @@ pub async fn check_core_release(state: State<'_, AppState>) -> Result<CoreReleas
     }
 
     Err(last_err)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackendSecretRecord {
+    pub id: String,
+    pub secret: String,
+}
+
+fn backend_secrets_path(app_data_dir: &std::path::Path) -> std::path::PathBuf {
+    app_data_dir.join("backend-secrets.json")
+}
+
+#[tauri::command]
+pub fn load_backend_secrets(state: State<AppState>) -> Result<Vec<BackendSecretRecord>, String> {
+    let path = backend_secrets_path(&state.app_data_dir);
+    match fs::read_to_string(&path) {
+        Ok(raw) => serde_json::from_str(&raw).map_err(|err| format!("解析后端密钥失败: {err}")),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(err) => Err(format!("读取后端密钥失败: {err}")),
+    }
+}
+
+#[tauri::command]
+pub fn save_backend_secrets(
+    state: State<AppState>,
+    secrets: Vec<BackendSecretRecord>,
+) -> Result<(), String> {
+    fs::create_dir_all(&state.app_data_dir).map_err(|err| format!("创建数据目录失败: {err}"))?;
+    let path = backend_secrets_path(&state.app_data_dir);
+    let json =
+        serde_json::to_string(&secrets).map_err(|err| format!("序列化后端密钥失败: {err}"))?;
+    fs::write(&path, json).map_err(|err| format!("写入后端密钥失败: {err}"))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(&path, fs::Permissions::from_mode(0o600));
+    }
+    Ok(())
 }
 
 #[cfg(test)]

@@ -123,7 +123,9 @@ function extractExeFromZip(zipBuf) {
 
 function validateBinary(target, buf) {
   if (!buf || buf.length < 1_000_000) {
-    throw new Error(`Downloaded binary for ${target} is unexpectedly small (${buf?.length ?? 0} bytes)`);
+    throw new Error(
+      `Downloaded binary for ${target} is unexpectedly small (${buf?.length ?? 0} bytes)`,
+    );
   }
   if (target === 'darwin-arm64') {
     const magic = buf.readUInt32BE(0);
@@ -191,9 +193,7 @@ async function ensureGeoDb(force) {
   }
   fs.mkdirSync(RESOURCES_DIR, { recursive: true });
   fs.writeFileSync(outFile, buf);
-  console.log(
-    `[ready] ${path.relative(ROOT_DIR, outFile)} (${(buf.length / 1024).toFixed(0)} KB)`,
-  );
+  console.log(`[ready] ${path.relative(ROOT_DIR, outFile)} (${(buf.length / 1024).toFixed(0)} KB)`);
 }
 
 async function main() {

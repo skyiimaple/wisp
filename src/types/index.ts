@@ -13,7 +13,7 @@ export type NavTab =
 export type ThemeColorId = 'blue' | 'cyan' | 'emerald' | 'violet' | 'rose' | 'orange';
 export type ThemeMode = 'light' | 'dark' | 'system';
 
-export interface CoreStatus {
+export interface ICoreStatus {
   running: boolean;
   port: number;
   secret: string;
@@ -22,14 +22,14 @@ export interface CoreStatus {
   lastError: string | null;
 }
 
-export interface TunPrivilegeStatus {
+export interface ITunPrivilegeStatus {
   supported: boolean;
   authorized: boolean;
   binaryPath: string | null;
   message: string;
 }
 
-export interface WispSettings {
+export interface IWispSettings {
   mixedPort: number;
   allowLan: boolean;
   mode: ProxyMode;
@@ -51,82 +51,82 @@ export interface WispSettings {
   autoLightweightDelayMins: number;
 }
 
-export interface SubscriptionUserInfo {
+export interface ISubscriptionUserInfo {
   upload: number;
   download: number;
   total: number;
   expire: number | null;
 }
 
-export interface ProfileMeta {
+export interface IProfileMeta {
   id: string;
   name: string;
   url: string | null;
   homeUrl?: string | null;
   updatedAt: number;
-  userinfo: SubscriptionUserInfo | null;
+  userinfo: ISubscriptionUserInfo | null;
 }
 
-export interface FetchedSubscription {
+export interface IFetchedSubscription {
   body: string;
-  userinfo: SubscriptionUserInfo | null;
+  userinfo: ISubscriptionUserInfo | null;
   filename: string | null;
   homeUrl: string | null;
 }
 
-export interface AppPaths {
+export interface IAppPaths {
   appDataDir: string;
   runtimeConfigPath: string;
 }
 
-export interface ProxyDelayEntry {
+export interface IProxyDelayEntry {
   time: string;
   delay: number;
 }
 
-export interface MihomoProxy {
+export interface IMihomoProxy {
   name: string;
   type: string;
   now?: string;
   all?: string[];
-  history?: ProxyDelayEntry[];
+  history?: IProxyDelayEntry[];
   alive?: boolean;
   udp?: boolean;
 }
 
-export interface MihomoProxiesResponse {
-  proxies: Record<string, MihomoProxy>;
+export interface IMihomoProxiesResponse {
+  proxies: Record<string, IMihomoProxy>;
 }
 
-export interface TrafficTick {
+export interface ITrafficTick {
   up: number;
   down: number;
 }
 
-export interface MemoryTick {
+export interface IMemoryTick {
   inuse: number;
   oslimit: number;
 }
 
-export interface MihomoRule {
+export interface IMihomoRule {
   type: string;
   payload: string;
   proxy: string;
   size?: number;
 }
 
-export interface MihomoRulesResponse {
-  rules: MihomoRule[];
+export interface IMihomoRulesResponse {
+  rules: IMihomoRule[];
 }
 
-export interface MihomoLogEntry {
+export interface IMihomoLogEntry {
   id: number;
   time: string;
   type: MihomoLogLevel;
   payload: string;
 }
 
-export interface MihomoProviderSubscriptionInfo {
+export interface IMihomoProviderSubscriptionInfo {
   Upload?: number;
   Download?: number;
   Total?: number;
@@ -137,20 +137,20 @@ export interface MihomoProviderSubscriptionInfo {
   expire?: number;
 }
 
-export interface MihomoProxyProvider {
+export interface IMihomoProxyProvider {
   name: string;
   type: string;
   vehicleType: string;
-  proxies: MihomoProxy[];
+  proxies: IMihomoProxy[];
   updatedAt?: string;
-  subscriptionInfo?: MihomoProviderSubscriptionInfo;
+  subscriptionInfo?: IMihomoProviderSubscriptionInfo;
 }
 
-export interface MihomoProxyProvidersResponse {
-  providers: Record<string, MihomoProxyProvider>;
+export interface IMihomoProxyProvidersResponse {
+  providers: Record<string, IMihomoProxyProvider>;
 }
 
-export interface MihomoRuleProvider {
+export interface IMihomoRuleProvider {
   name: string;
   type: string;
   behavior: string;
@@ -160,28 +160,28 @@ export interface MihomoRuleProvider {
   updatedAt?: string;
 }
 
-export interface MihomoRuleProvidersResponse {
-  providers: Record<string, MihomoRuleProvider>;
+export interface IMihomoRuleProvidersResponse {
+  providers: Record<string, IMihomoRuleProvider>;
 }
 
-export interface DnsAnswer {
+export interface IDnsAnswer {
   name: string;
   type: number;
   TTL: number;
   data: string;
 }
 
-export interface DnsQueryResponse {
+export interface IDnsQueryResponse {
   Status: number;
-  Answer?: DnsAnswer[];
+  Answer?: IDnsAnswer[];
   Comment?: string;
 }
 
-export interface ClosedConnection extends MihomoConnection {
+export interface IClosedConnection extends IMihomoConnection {
   closedAt: number;
 }
 
-export interface BackendEndpoint {
+export interface IBackendEndpoint {
   id: string;
   name: string;
   host: string;
@@ -190,7 +190,7 @@ export interface BackendEndpoint {
   useHttps: boolean;
 }
 
-export interface MihomoRuntimeConfig {
+export interface IMihomoRuntimeConfig {
   port?: number;
   'socks-port'?: number;
   'mixed-port'?: number;
@@ -210,7 +210,7 @@ export interface MihomoRuntimeConfig {
   };
 }
 
-export interface RuntimeInfo {
+export interface IRuntimeInfo {
   tunEnable: boolean;
   tunDevice: string;
   tunStack: string;
@@ -219,7 +219,7 @@ export interface RuntimeInfo {
   sniffing: boolean;
 }
 
-export interface ActiveNodeSummary {
+export interface IActiveNodeSummary {
   mode: ProxyMode;
   groupName: string | null;
   leafName: string;
@@ -228,12 +228,12 @@ export interface ActiveNodeSummary {
   delay: number | undefined;
 }
 
-export interface ConnectivityTarget {
+export interface IConnectivityTarget {
   name: string;
   url: string;
 }
 
-export interface ConnectivityResult {
+export interface IConnectivityResult {
   name: string;
   url: string;
   ok: boolean;
@@ -242,19 +242,19 @@ export interface ConnectivityResult {
   error: string | null;
 }
 
-export interface ConnectivityReport {
+export interface IConnectivityReport {
   exitIp: string | null;
   viaProxy: boolean;
-  results: ConnectivityResult[];
+  results: IConnectivityResult[];
 }
 
-export interface CoreReleaseInfo {
+export interface ICoreReleaseInfo {
   latestVersion: string;
   releaseUrl: string;
   publishedAt: string | null;
 }
 
-export interface CoreUpdateInfo {
+export interface ICoreUpdateInfo {
   currentVersion: string | null;
   latestVersion: string;
   hasUpdate: boolean;
@@ -263,7 +263,7 @@ export interface CoreUpdateInfo {
   checkedAt: number;
 }
 
-export interface TrafficRankItem {
+export interface ITrafficRankItem {
   label: string;
   download: number;
   upload: number;
@@ -272,7 +272,7 @@ export interface TrafficRankItem {
   percent: number;
 }
 
-export interface MihomoConnectionMetadata {
+export interface IMihomoConnectionMetadata {
   network?: string;
   type?: string;
   sourceIP?: string;
@@ -284,9 +284,9 @@ export interface MihomoConnectionMetadata {
   processPath?: string;
 }
 
-export interface MihomoConnection {
+export interface IMihomoConnection {
   id: string;
-  metadata: MihomoConnectionMetadata;
+  metadata: IMihomoConnectionMetadata;
   upload: number;
   download: number;
   start: string;
@@ -295,8 +295,8 @@ export interface MihomoConnection {
   rulePayload: string;
 }
 
-export interface MihomoConnectionsSnapshot {
+export interface IMihomoConnectionsSnapshot {
   downloadTotal: number;
   uploadTotal: number;
-  connections: MihomoConnection[] | null;
+  connections: IMihomoConnection[] | null;
 }

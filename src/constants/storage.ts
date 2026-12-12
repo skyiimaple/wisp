@@ -1,0 +1,11 @@
+export const LOCAL_BACKEND_ID = 'local';
+export const BACKENDS_STORAGE_KEY = 'wisp:backends';
+export const ACTIVE_BACKEND_STORAGE_KEY = 'wisp:active-backend';
+export const PREFERENCES_STORAGE_KEY = 'wisp:preferences';
+export const THEME_COLOR_STORAGE_KEY = 'wisp:theme-color';
+export const THEME_MODE_STORAGE_KEY = 'wisp:theme-mode';
+export const CORE_UPDATE_CHECK_KEY = 'wisp:last-core-check';
+export const SEARCH_DEBOUNCE_MS = 200;
+export const VIRTUAL_LIST_THRESHOLD = 40;
+export const CONNECTION_ROW_HEIGHT_PX = 44;
+export const LOG_ROW_HEIGHT_PX = 52;

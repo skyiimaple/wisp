@@ -7,9 +7,7 @@ fn parse_network_services(raw: &str) -> Vec<String> {
     raw.lines()
         .map(str::trim)
         .filter(|line| {
-            !line.is_empty()
-                && !line.starts_with('*')
-                && !line.starts_with("An asterisk")
+            !line.is_empty() && !line.starts_with('*') && !line.starts_with("An asterisk")
         })
         .map(ToString::to_string)
         .collect()
@@ -105,8 +103,12 @@ fn get_service_dns(service_name: &str) -> Result<String, String> {
         });
     }
     let stdout = String::from_utf8_lossy(&out.stdout);
-    parse_dns_servers_output(&stdout, service_name)
-        .ok_or_else(|| format!("Unexpected DNS server output for {service_name}: {}", stdout.trim()))
+    parse_dns_servers_output(&stdout, service_name).ok_or_else(|| {
+        format!(
+            "Unexpected DNS server output for {service_name}: {}",
+            stdout.trim()
+        )
+    })
 }
 
 #[cfg(target_os = "macos")]
@@ -180,7 +182,11 @@ pub fn apply_tun_dns(app_data_dir: &Path, enable: bool) -> Result<(), String> {
         if !path.is_file() {
             continue;
         }
-        let Some(key) = path.file_name().and_then(|n| n.to_str()).map(ToString::to_string) else {
+        let Some(key) = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .map(ToString::to_string)
+        else {
             continue;
         };
         let service_name = if key == "fallback-wifi" {
@@ -280,7 +286,9 @@ pub fn apply_system_proxy(enable: bool, port: u16) -> Result<(), String> {
     for svc in &services {
         let res = if enable {
             run_networksetup(&["-setwebproxy", svc, "127.0.0.1", &port_str])
-                .and_then(|_| run_networksetup(&["-setsecurewebproxy", svc, "127.0.0.1", &port_str]))
+                .and_then(|_| {
+                    run_networksetup(&["-setsecurewebproxy", svc, "127.0.0.1", &port_str])
+                })
                 .and_then(|_| {
                     run_networksetup(&["-setsocksfirewallproxy", svc, "127.0.0.1", &port_str])
                 })

@@ -278,6 +278,8 @@ pub fn run() {
             commands::enter_lightweight_mode,
             commands::set_auto_lightweight,
             commands::check_core_release,
+            commands::load_backend_secrets,
+            commands::save_backend_secrets,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Wisp");

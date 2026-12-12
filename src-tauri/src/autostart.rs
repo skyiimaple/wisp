@@ -67,11 +67,10 @@ fn desktop_entry_path() -> Result<PathBuf, String> {
 pub fn set_auto_launch(enable: bool, silent: bool) -> Result<(), String> {
     let path = plist_path()?;
     if enable {
-        let exe = std::env::current_exe()
-            .map_err(|e| format!("无法获取当前可执行文件路径: {e}"))?;
+        let exe =
+            std::env::current_exe().map_err(|e| format!("无法获取当前可执行文件路径: {e}"))?;
         if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)
-                .map_err(|e| format!("创建 LaunchAgents 目录失败: {e}"))?;
+            fs::create_dir_all(parent).map_err(|e| format!("创建 LaunchAgents 目录失败: {e}"))?;
         }
         let plist = build_macos_launch_agent_plist(&exe.to_string_lossy(), silent);
         fs::write(&path, plist).map_err(|e| format!("写入开机自启配置失败: {e}"))?;
@@ -85,11 +84,10 @@ pub fn set_auto_launch(enable: bool, silent: bool) -> Result<(), String> {
 pub fn set_auto_launch(enable: bool, silent: bool) -> Result<(), String> {
     let path = desktop_entry_path()?;
     if enable {
-        let exe = std::env::current_exe()
-            .map_err(|e| format!("无法获取当前可执行文件路径: {e}"))?;
+        let exe =
+            std::env::current_exe().map_err(|e| format!("无法获取当前可执行文件路径: {e}"))?;
         if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)
-                .map_err(|e| format!("创建 autostart 目录失败: {e}"))?;
+            fs::create_dir_all(parent).map_err(|e| format!("创建 autostart 目录失败: {e}"))?;
         }
         let exec_line = if silent {
             format!("\"{}\" --silent", exe.to_string_lossy())
@@ -111,8 +109,8 @@ pub fn set_auto_launch(enable: bool, silent: bool) -> Result<(), String> {
     use std::process::Command;
     let key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
     if enable {
-        let exe = std::env::current_exe()
-            .map_err(|e| format!("无法获取当前可执行文件路径: {e}"))?;
+        let exe =
+            std::env::current_exe().map_err(|e| format!("无法获取当前可执行文件路径: {e}"))?;
         let val = if silent {
             format!("\"{}\" --silent", exe.to_string_lossy())
         } else {
@@ -139,7 +137,8 @@ mod tests {
 
     #[test]
     fn builds_valid_macos_launch_agent_plist() {
-        let xml = build_macos_launch_agent_plist("/Applications/Wisp.app/Contents/MacOS/Wisp", true);
+        let xml =
+            build_macos_launch_agent_plist("/Applications/Wisp.app/Contents/MacOS/Wisp", true);
         assert!(xml.contains("<string>io.github.skyiimaple.wisp</string>"));
         assert!(xml.contains("<string>/Applications/Wisp.app/Contents/MacOS/Wisp</string>"));
         assert!(xml.contains("<string>--silent</string>"));

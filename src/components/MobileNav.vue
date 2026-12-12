@@ -18,15 +18,15 @@ import {
   X,
 } from 'lucide-vue-next';
 import WispLogo from '@/components/WispLogo.vue';
-import { THEME_COLORS, THEME_MODES, useTheme } from '@/composables/useTheme';
-import { useWisp } from '@/composables/useWisp';
+import { THEME_COLORS, THEME_MODES, useTheme } from '@/store/useTheme';
+import { useWisp } from '@/store/useWisp';
 import type { NavTab, ProxyMode } from '@/types';
 
 const drawerOpen = ref(false);
 
 const {
   activeTab,
-  commandPaletteOpen,
+  isCommandPaletteOpen,
   coreStatus,
   currentActiveNode,
   settings,
@@ -38,13 +38,7 @@ const {
   changeMode,
 } = useWisp();
 
-const {
-  themeColor,
-  themeMode,
-  resolvedMode,
-  setThemeColor,
-  setThemeMode,
-} = useTheme();
+const { themeColor, themeMode, resolvedMode, setThemeColor, setThemeMode } = useTheme();
 
 const primaryTabs: { id: NavTab; label: string; icon: typeof Globe }[] = [
   { id: 'overview', label: '概览', icon: LayoutDashboard },
@@ -59,9 +53,7 @@ const secondaryTabs = computed<{ id: NavTab; label: string; icon: typeof Globe }
     { id: 'logs', label: '日志', icon: ScrollText },
     { id: 'settings', label: '设置', icon: Settings },
   ];
-  return !isRemoteMode.value
-    ? list
-    : list.filter((item) => item.id !== 'profiles');
+  return !isRemoteMode.value ? list : list.filter((item) => item.id !== 'profiles');
 });
 
 const modes: { id: ProxyMode; label: string }[] = [
@@ -70,9 +62,7 @@ const modes: { id: ProxyMode; label: string }[] = [
   { id: 'direct', label: '直连' },
 ];
 
-const isSecondaryActive = computed(() =>
-  secondaryTabs.value.some((t) => t.id === activeTab.value),
-);
+const isSecondaryActive = computed(() => secondaryTabs.value.some((t) => t.id === activeTab.value));
 
 function selectTab(tab: NavTab) {
   activeTab.value = tab;
@@ -80,7 +70,7 @@ function selectTab(tab: NavTab) {
 }
 
 function handleEscape(event: KeyboardEvent) {
-  if (commandPaletteOpen.value) return;
+  if (isCommandPaletteOpen.value) return;
   if (event.key === 'Escape' && drawerOpen.value) {
     drawerOpen.value = false;
   }
@@ -122,7 +112,11 @@ onUnmounted(() => {
       <button
         type="button"
         class="h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] transition-colors cursor-pointer"
-        :class="drawerOpen || isSecondaryActive ? 'text-accent font-semibold' : 'text-muted hover:text-ink'"
+        :class="
+          drawerOpen || isSecondaryActive
+            ? 'text-accent font-semibold'
+            : 'text-muted hover:text-ink'
+        "
         @click="drawerOpen = !drawerOpen"
       >
         <div
@@ -143,7 +137,9 @@ onUnmounted(() => {
       class="md:hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-end"
       @click.self="drawerOpen = false"
     >
-      <div class="wisp-sheet-panel w-full bg-surface border-t border-border rounded-t-3xl p-4 pb-safe shadow-2xl space-y-4 max-h-[85dvh] overflow-y-auto">
+      <div
+        class="wisp-sheet-panel w-full bg-surface border-t border-border rounded-t-3xl p-4 pb-safe shadow-2xl space-y-4 max-h-[85dvh] overflow-y-auto"
+      >
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-2.5 min-w-0">
             <WispLogo class="w-7 h-7 rounded-[9px] shrink-0" />
@@ -152,7 +148,9 @@ onUnmounted(() => {
                 <span class="text-[14px] font-semibold text-ink">Wisp</span>
                 <span
                   class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium"
-                  :class="coreStatus.running ? 'bg-accent-soft text-accent' : 'bg-subtle text-muted'"
+                  :class="
+                    coreStatus.running ? 'bg-accent-soft text-accent' : 'bg-subtle text-muted'
+                  "
                 >
                   <span
                     class="w-1.5 h-1.5 rounded-full"
@@ -180,7 +178,10 @@ onUnmounted(() => {
               type="button"
               title="打开命令面板"
               class="w-8 h-8 rounded-xl border border-border bg-canvas inline-flex items-center justify-center text-muted hover:text-ink cursor-pointer"
-              @click="drawerOpen = false; commandPaletteOpen = true"
+              @click="
+                drawerOpen = false;
+                isCommandPaletteOpen = true;
+              "
             >
               <Search class="w-4 h-4" />
             </button>
@@ -194,144 +195,155 @@ onUnmounted(() => {
           </div>
         </div>
 
-      <!-- Secondary Navigation Tiles -->
-      <div
-        class="grid gap-2"
-        :class="secondaryTabs.length === 3 ? 'grid-cols-3' : 'grid-cols-2'"
-      >
-        <button
-          v-for="tab in secondaryTabs"
-          :key="tab.id"
-          type="button"
-          class="flex flex-col items-center justify-center gap-1.5 py-3 rounded-2xl border transition-all cursor-pointer"
-          :class="activeTab === tab.id
-            ? 'bg-accent text-on-accent border-accent shadow-xs'
-            : 'bg-canvas border-border text-ink hover:border-border-strong'"
-          @click="selectTab(tab.id)"
-        >
-          <component :is="tab.icon" class="w-4 h-4" />
-          <span class="text-[12px] font-medium">{{ tab.label }}</span>
-        </button>
-      </div>
-
-      <!-- System Proxy, TUN & Proxy Mode -->
-      <div class="bg-canvas border border-border rounded-2xl p-3 space-y-3">
-        <div v-if="!isRemoteMode" class="flex items-center justify-between gap-3">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <div
-              class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
-              :class="settings.systemProxy ? 'bg-accent-soft text-accent' : 'bg-subtle text-muted'"
-            >
-              <ShieldCheck class="w-4 h-4" />
-            </div>
-            <div class="min-w-0">
-              <div class="text-[13px] font-medium text-ink">系统代理</div>
-              <div class="text-[11px] font-mono text-muted">127.0.0.1:{{ settings.mixedPort }}</div>
-            </div>
-          </div>
+        <!-- Secondary Navigation Tiles -->
+        <div class="grid gap-2" :class="secondaryTabs.length === 3 ? 'grid-cols-3' : 'grid-cols-2'">
           <button
+            v-for="tab in secondaryTabs"
+            :key="tab.id"
             type="button"
-            role="switch"
-            :aria-checked="settings.systemProxy"
-            class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer"
-            :class="settings.systemProxy ? 'bg-accent' : 'bg-border-strong'"
-            @click="toggleSystemProxy"
+            class="flex flex-col items-center justify-center gap-1.5 py-3 rounded-2xl border transition-all cursor-pointer"
+            :class="
+              activeTab === tab.id
+                ? 'bg-accent text-on-accent border-accent shadow-xs'
+                : 'bg-canvas border-border text-ink hover:border-border-strong'
+            "
+            @click="selectTab(tab.id)"
           >
-            <span
-              class="inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform"
-              :class="settings.systemProxy ? 'translate-x-4.5' : 'translate-x-1'"
-            />
+            <component :is="tab.icon" class="w-4 h-4" />
+            <span class="text-[12px] font-medium">{{ tab.label }}</span>
           </button>
         </div>
 
-        <div
-          class="flex items-center justify-between gap-3"
-          :class="{ 'pt-2.5 border-t border-border/70': !isRemoteMode }"
-        >
-          <div class="flex items-center gap-2.5 min-w-0">
-            <div
-              class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
-              :class="settings.tunEnabled ? 'bg-accent-soft text-accent' : 'bg-subtle text-muted'"
-            >
-              <Network class="w-4 h-4" />
-            </div>
-            <div class="min-w-0">
-              <div class="text-[13px] font-medium text-ink">TUN 虚拟网卡</div>
-              <div class="text-[11px] text-muted">
-                {{ settings.tunEnabled ? `${settings.tunStack} · 已接管` : '全流量接管模式' }}
+        <!-- System Proxy, TUN & Proxy Mode -->
+        <div class="bg-canvas border border-border rounded-2xl p-3 space-y-3">
+          <div v-if="!isRemoteMode" class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div
+                class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+                :class="
+                  settings.systemProxy ? 'bg-accent-soft text-accent' : 'bg-subtle text-muted'
+                "
+              >
+                <ShieldCheck class="w-4 h-4" />
+              </div>
+              <div class="min-w-0">
+                <div class="text-[13px] font-medium text-ink">系统代理</div>
+                <div class="text-[11px] font-mono text-muted">
+                  127.0.0.1:{{ settings.mixedPort }}
+                </div>
               </div>
             </div>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            :aria-checked="settings.tunEnabled"
-            class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer"
-            :class="settings.tunEnabled ? 'bg-accent' : 'bg-border-strong'"
-            @click="toggleTunMode"
-          >
-            <span
-              class="inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform"
-              :class="settings.tunEnabled ? 'translate-x-4.5' : 'translate-x-1'"
-            />
-          </button>
-        </div>
-
-        <div class="bg-subtle p-1 rounded-xl grid grid-cols-3 gap-1">
-          <button
-            v-for="mode in modes"
-            :key="mode.id"
-            type="button"
-            class="h-8 rounded-lg text-[12px] transition-all cursor-pointer"
-            :class="settings.mode === mode.id
-              ? 'bg-surface text-accent font-medium shadow-xs'
-              : 'text-muted hover:text-ink'"
-            @click="changeMode(mode.id)"
-          >
-            {{ mode.label }}
-          </button>
-        </div>
-      </div>
-
-      <!-- Theme Color & Appearance Switcher -->
-      <div class="bg-canvas border border-border rounded-2xl p-3 space-y-3">
-        <div class="flex items-center justify-between">
-          <span class="text-[12px] font-medium text-ink">主题色</span>
-          <div class="flex items-center gap-2">
             <button
-              v-for="color in THEME_COLORS"
-              :key="color.id"
               type="button"
-              :title="color.label"
-              class="w-5 h-5 rounded-full transition-transform cursor-pointer"
-              :class="themeColor === color.id
-                ? 'ring-2 ring-offset-2 ring-accent ring-offset-canvas scale-105'
-                : 'opacity-85'"
-              :style="{ backgroundColor: resolvedMode === 'dark' ? color.darkSwatch : color.swatch }"
-              @click="setThemeColor(color.id)"
-            />
+              role="switch"
+              :aria-checked="settings.systemProxy"
+              class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer"
+              :class="settings.systemProxy ? 'bg-accent' : 'bg-border-strong'"
+              @click="toggleSystemProxy"
+            >
+              <span
+                class="inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform"
+                :class="settings.systemProxy ? 'translate-x-4.5' : 'translate-x-1'"
+              />
+            </button>
+          </div>
+
+          <div
+            class="flex items-center justify-between gap-3"
+            :class="{ 'pt-2.5 border-t border-border/70': !isRemoteMode }"
+          >
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div
+                class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+                :class="settings.tunEnabled ? 'bg-accent-soft text-accent' : 'bg-subtle text-muted'"
+              >
+                <Network class="w-4 h-4" />
+              </div>
+              <div class="min-w-0">
+                <div class="text-[13px] font-medium text-ink">TUN 虚拟网卡</div>
+                <div class="text-[11px] text-muted">
+                  {{ settings.tunEnabled ? `${settings.tunStack} · 已接管` : '全流量接管模式' }}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="settings.tunEnabled"
+              class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer"
+              :class="settings.tunEnabled ? 'bg-accent' : 'bg-border-strong'"
+              @click="toggleTunMode"
+            >
+              <span
+                class="inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform"
+                :class="settings.tunEnabled ? 'translate-x-4.5' : 'translate-x-1'"
+              />
+            </button>
+          </div>
+
+          <div class="bg-subtle p-1 rounded-xl grid grid-cols-3 gap-1">
+            <button
+              v-for="mode in modes"
+              :key="mode.id"
+              type="button"
+              class="h-8 rounded-lg text-[12px] transition-all cursor-pointer"
+              :class="
+                settings.mode === mode.id
+                  ? 'bg-surface text-accent font-medium shadow-xs'
+                  : 'text-muted hover:text-ink'
+              "
+              @click="changeMode(mode.id)"
+            >
+              {{ mode.label }}
+            </button>
           </div>
         </div>
 
-        <div class="bg-subtle p-1 rounded-xl grid grid-cols-3 gap-1">
-          <button
-            v-for="mode in THEME_MODES"
-            :key="mode.id"
-            type="button"
-            class="h-8 inline-flex items-center justify-center gap-1 rounded-lg text-[12px] transition-all cursor-pointer"
-            :class="themeMode === mode.id
-              ? 'bg-surface text-accent font-medium shadow-xs'
-              : 'text-muted hover:text-ink'"
-            @click="setThemeMode(mode.id)"
-          >
-            <Sun v-if="mode.id === 'light'" class="w-3.5 h-3.5" />
-            <Moon v-else-if="mode.id === 'dark'" class="w-3.5 h-3.5" />
-            <Monitor v-else class="w-3.5 h-3.5" />
-            <span>{{ mode.label }}</span>
-          </button>
+        <!-- Theme Color & Appearance Switcher -->
+        <div class="bg-canvas border border-border rounded-2xl p-3 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[12px] font-medium text-ink">主题色</span>
+            <div class="flex items-center gap-2">
+              <button
+                v-for="color in THEME_COLORS"
+                :key="color.id"
+                type="button"
+                :title="color.label"
+                class="w-5 h-5 rounded-full transition-transform cursor-pointer"
+                :class="
+                  themeColor === color.id
+                    ? 'ring-2 ring-offset-2 ring-accent ring-offset-canvas scale-105'
+                    : 'opacity-85'
+                "
+                :style="{
+                  backgroundColor: resolvedMode === 'dark' ? color.darkSwatch : color.swatch,
+                }"
+                @click="setThemeColor(color.id)"
+              />
+            </div>
+          </div>
+
+          <div class="bg-subtle p-1 rounded-xl grid grid-cols-3 gap-1">
+            <button
+              v-for="mode in THEME_MODES"
+              :key="mode.id"
+              type="button"
+              class="h-8 inline-flex items-center justify-center gap-1 rounded-lg text-[12px] transition-all cursor-pointer"
+              :class="
+                themeMode === mode.id
+                  ? 'bg-surface text-accent font-medium shadow-xs'
+                  : 'text-muted hover:text-ink'
+              "
+              @click="setThemeMode(mode.id)"
+            >
+              <Sun v-if="mode.id === 'light'" class="w-3.5 h-3.5" />
+              <Moon v-else-if="mode.id === 'dark'" class="w-3.5 h-3.5" />
+              <Monitor v-else class="w-3.5 h-3.5" />
+              <span>{{ mode.label }}</span>
+            </button>
+          </div>
         </div>
       </div>
-    </div>
     </div>
   </Transition>
 </template>

@@ -231,7 +231,8 @@ mod tests {
 
     #[test]
     fn falls_back_to_default_on_corrupted_settings_json() {
-        let tmp = std::env::temp_dir().join(format!("wisp-settings-corrupt-{}", std::process::id()));
+        let tmp =
+            std::env::temp_dir().join(format!("wisp-settings-corrupt-{}", std::process::id()));
         fs::create_dir_all(&tmp).unwrap();
         fs::write(tmp.join("settings.json"), "{broken json").unwrap();
 

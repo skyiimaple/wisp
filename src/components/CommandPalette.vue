@@ -20,10 +20,10 @@ import {
   Sun,
   Wifi,
 } from 'lucide-vue-next';
-import { THEME_COLORS, THEME_MODES, useTheme } from '@/composables/useTheme';
-import { useWisp } from '@/composables/useWisp';
+import { THEME_COLORS, THEME_MODES, useTheme } from '@/store/useTheme';
+import { useWisp } from '@/store/useWisp';
 
-interface PaletteAction {
+interface IPaletteAction {
   id: string;
   group: string;
   label: string;
@@ -36,7 +36,7 @@ interface PaletteAction {
 
 const {
   activeTab,
-  commandPaletteOpen,
+  isCommandPaletteOpen,
   coreStatus,
   settings,
   proxyGroups,
@@ -73,8 +73,8 @@ function setItemRef(idx: number, el: unknown) {
 
 const hasProfilesTab = computed(() => !isRemoteMode.value);
 
-const actions = computed<PaletteAction[]>(() => {
-  const list: PaletteAction[] = [
+const actions = computed<IPaletteAction[]>(() => {
+  const list: IPaletteAction[] = [
     {
       id: 'nav-overview',
       group: '页面导航',
@@ -343,13 +343,13 @@ const filteredActions = computed(() => {
   if (!q) return actions.value.slice(0, 18);
   return actions.value.filter(
     (item) =>
-      item.label.toLowerCase().includes(q)
-      || item.group.toLowerCase().includes(q)
-      || item.keywords.toLowerCase().includes(q),
+      item.label.toLowerCase().includes(q) ||
+      item.group.toLowerCase().includes(q) ||
+      item.keywords.toLowerCase().includes(q),
   );
 });
 
-watch(commandPaletteOpen, async (open) => {
+watch(isCommandPaletteOpen, async (open) => {
   if (open) {
     query.value = '';
     selectedIndex.value = 0;
@@ -365,22 +365,22 @@ watch(filteredActions, (list) => {
 });
 
 watch(selectedIndex, async (idx) => {
-  if (!commandPaletteOpen.value) return;
+  if (!isCommandPaletteOpen.value) return;
   await nextTick();
   itemRefs.get(idx)?.scrollIntoView({ block: 'nearest' });
 });
 
 function closePalette() {
-  commandPaletteOpen.value = false;
+  isCommandPaletteOpen.value = false;
 }
 
-function executeAction(item: PaletteAction) {
+function executeAction(item: IPaletteAction) {
   closePalette();
   void item.run();
 }
 
 function handleKeydown(event: KeyboardEvent) {
-  if (!commandPaletteOpen.value) return;
+  if (!isCommandPaletteOpen.value) return;
   if (event.key === 'Escape') {
     event.preventDefault();
     event.stopPropagation();
@@ -418,7 +418,7 @@ onUnmounted(() => {
 <template>
   <Transition name="wisp-modal">
     <div
-      v-if="commandPaletteOpen"
+      v-if="isCommandPaletteOpen"
       class="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-start justify-center pt-[12vh] px-4"
       @click.self="closePalette"
     >
@@ -434,16 +434,15 @@ onUnmounted(() => {
             placeholder="输入命令、页面、主题或策略组名称..."
             class="flex-1 bg-transparent text-[13px] text-ink placeholder:text-muted focus:outline-none"
           />
-          <kbd class="px-1.5 py-0.5 rounded bg-subtle border border-border text-[10px] font-mono text-muted">
+          <kbd
+            class="px-1.5 py-0.5 rounded bg-subtle border border-border text-[10px] font-mono text-muted"
+          >
             ESC
           </kbd>
         </div>
 
         <div class="flex-1 overflow-y-auto p-1.5 space-y-0.5">
-          <div
-            v-if="filteredActions.length === 0"
-            class="py-10 text-center text-[12px] text-muted"
-          >
+          <div v-if="filteredActions.length === 0" class="py-10 text-center text-[12px] text-muted">
             没有匹配的命令
           </div>
 
@@ -453,9 +452,7 @@ onUnmounted(() => {
             :ref="(el) => setItemRef(idx, el)"
             type="button"
             class="w-full px-3 py-2 rounded-xl flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
-            :class="idx === selectedIndex
-              ? 'bg-accent-soft text-ink'
-              : 'text-ink hover:bg-canvas'"
+            :class="idx === selectedIndex ? 'bg-accent-soft text-ink' : 'text-ink hover:bg-canvas'"
             @mouseenter="selectedIndex = idx"
             @click="executeAction(item)"
           >
@@ -484,15 +481,14 @@ onUnmounted(() => {
               >
                 {{ item.hint }}
               </span>
-              <CornerDownLeft
-                v-if="idx === selectedIndex"
-                class="w-3.5 h-3.5 text-accent"
-              />
+              <CornerDownLeft v-if="idx === selectedIndex" class="w-3.5 h-3.5 text-accent" />
             </div>
           </button>
         </div>
 
-        <div class="px-3.5 py-2 border-t border-border bg-canvas/70 flex items-center justify-between text-[11px] text-muted">
+        <div
+          class="px-3.5 py-2 border-t border-border bg-canvas/70 flex items-center justify-between text-[11px] text-muted"
+        >
           <span>↑↓ 选择 · Enter 执行</span>
           <span>⌘/Ctrl + K 呼出面板</span>
         </div>

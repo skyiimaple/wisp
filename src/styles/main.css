@@ -1,115 +1,115 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 :root {
-  --wisp-canvas: #F3F5F9;
-  --wisp-surface: #FFFFFF;
-  --wisp-rail: #F8FAFC;
-  --wisp-subtle: #EAEEF5;
-  --wisp-border: #E2E8F0;
-  --wisp-border-strong: #CBD5E1;
-  --wisp-ink: #0F172A;
-  --wisp-muted: #64748B;
-  --wisp-on-accent: #FFFFFF;
-  --wisp-fast: #10B981;
-  --wisp-warning: #F59E0B;
-  --wisp-danger: #EF4444;
+  --wisp-canvas: #f3f5f9;
+  --wisp-surface: #ffffff;
+  --wisp-rail: #f8fafc;
+  --wisp-subtle: #eaeef5;
+  --wisp-border: #e2e8f0;
+  --wisp-border-strong: #cbd5e1;
+  --wisp-ink: #0f172a;
+  --wisp-muted: #64748b;
+  --wisp-on-accent: #ffffff;
+  --wisp-fast: #10b981;
+  --wisp-warning: #f59e0b;
+  --wisp-danger: #ef4444;
 
   /* Default theme accent: Blue */
-  --wisp-accent: #2563EB;
-  --wisp-accent-hover: #1D4ED8;
-  --wisp-accent-soft: #EFF6FF;
-  --wisp-accent-soft-strong: #DBEAFE;
+  --wisp-accent: #2563eb;
+  --wisp-accent-hover: #1d4ed8;
+  --wisp-accent-soft: #eff6ff;
+  --wisp-accent-soft-strong: #dbeafe;
 }
 
-[data-mode="dark"] {
-  --wisp-canvas: #0B0F17;
+[data-mode='dark'] {
+  --wisp-canvas: #0b0f17;
   --wisp-surface: #131926;
-  --wisp-rail: #0F1420;
-  --wisp-subtle: #1C2436;
-  --wisp-border: #232D42;
-  --wisp-border-strong: #33415C;
-  --wisp-ink: #F1F5F9;
-  --wisp-muted: #94A3B8;
-  --wisp-on-accent: #FFFFFF;
-  --wisp-fast: #34D399;
-  --wisp-warning: #FBBF24;
-  --wisp-danger: #F87171;
+  --wisp-rail: #0f1420;
+  --wisp-subtle: #1c2436;
+  --wisp-border: #232d42;
+  --wisp-border-strong: #33415c;
+  --wisp-ink: #f1f5f9;
+  --wisp-muted: #94a3b8;
+  --wisp-on-accent: #ffffff;
+  --wisp-fast: #34d399;
+  --wisp-warning: #fbbf24;
+  --wisp-danger: #f87171;
 
   /* Dark mode default: Blue */
-  --wisp-accent: #3B82F6;
-  --wisp-accent-hover: #60A5FA;
+  --wisp-accent: #3b82f6;
+  --wisp-accent-hover: #60a5fa;
   --wisp-accent-soft: #172554;
-  --wisp-accent-soft-strong: #1E3A8A;
+  --wisp-accent-soft-strong: #1e3a8a;
 }
 
-[data-accent="cyan"] {
-  --wisp-accent: #0891B2;
-  --wisp-accent-hover: #0E7490;
-  --wisp-accent-soft: #ECFEFF;
-  --wisp-accent-soft-strong: #CFFAFE;
+[data-accent='cyan'] {
+  --wisp-accent: #0891b2;
+  --wisp-accent-hover: #0e7490;
+  --wisp-accent-soft: #ecfeff;
+  --wisp-accent-soft-strong: #cffafe;
 }
 
-[data-mode="dark"][data-accent="cyan"] {
-  --wisp-accent: #06B6D4;
-  --wisp-accent-hover: #22D3EE;
+[data-mode='dark'][data-accent='cyan'] {
+  --wisp-accent: #06b6d4;
+  --wisp-accent-hover: #22d3ee;
   --wisp-accent-soft: #083344;
-  --wisp-accent-soft-strong: #164E63;
+  --wisp-accent-soft-strong: #164e63;
 }
 
-[data-accent="emerald"] {
+[data-accent='emerald'] {
   --wisp-accent: #059669;
   --wisp-accent-hover: #047857;
-  --wisp-accent-soft: #ECFDF5;
-  --wisp-accent-soft-strong: #D1FAE5;
+  --wisp-accent-soft: #ecfdf5;
+  --wisp-accent-soft-strong: #d1fae5;
 }
 
-[data-mode="dark"][data-accent="emerald"] {
-  --wisp-accent: #10B981;
-  --wisp-accent-hover: #34D399;
-  --wisp-accent-soft: #022C22;
-  --wisp-accent-soft-strong: #064E3B;
+[data-mode='dark'][data-accent='emerald'] {
+  --wisp-accent: #10b981;
+  --wisp-accent-hover: #34d399;
+  --wisp-accent-soft: #022c22;
+  --wisp-accent-soft-strong: #064e3b;
 }
 
-[data-accent="violet"] {
-  --wisp-accent: #7C3AED;
-  --wisp-accent-hover: #6D28D9;
-  --wisp-accent-soft: #F5F3FF;
-  --wisp-accent-soft-strong: #EDE9FE;
+[data-accent='violet'] {
+  --wisp-accent: #7c3aed;
+  --wisp-accent-hover: #6d28d9;
+  --wisp-accent-soft: #f5f3ff;
+  --wisp-accent-soft-strong: #ede9fe;
 }
 
-[data-mode="dark"][data-accent="violet"] {
-  --wisp-accent: #8B5CF6;
-  --wisp-accent-hover: #A78BFA;
-  --wisp-accent-soft: #2E1065;
-  --wisp-accent-soft-strong: #4C1D95;
+[data-mode='dark'][data-accent='violet'] {
+  --wisp-accent: #8b5cf6;
+  --wisp-accent-hover: #a78bfa;
+  --wisp-accent-soft: #2e1065;
+  --wisp-accent-soft-strong: #4c1d95;
 }
 
-[data-accent="rose"] {
-  --wisp-accent: #E11D48;
-  --wisp-accent-hover: #BE123C;
-  --wisp-accent-soft: #FFF1F2;
-  --wisp-accent-soft-strong: #FFE4E6;
+[data-accent='rose'] {
+  --wisp-accent: #e11d48;
+  --wisp-accent-hover: #be123c;
+  --wisp-accent-soft: #fff1f2;
+  --wisp-accent-soft-strong: #ffe4e6;
 }
 
-[data-mode="dark"][data-accent="rose"] {
-  --wisp-accent: #F43F5E;
-  --wisp-accent-hover: #FB7185;
-  --wisp-accent-soft: #4C0519;
+[data-mode='dark'][data-accent='rose'] {
+  --wisp-accent: #f43f5e;
+  --wisp-accent-hover: #fb7185;
+  --wisp-accent-soft: #4c0519;
   --wisp-accent-soft-strong: #881337;
 }
 
-[data-accent="orange"] {
-  --wisp-accent: #EA580C;
-  --wisp-accent-hover: #C2410C;
-  --wisp-accent-soft: #FFF7ED;
-  --wisp-accent-soft-strong: #FFEDD5;
+[data-accent='orange'] {
+  --wisp-accent: #ea580c;
+  --wisp-accent-hover: #c2410c;
+  --wisp-accent-soft: #fff7ed;
+  --wisp-accent-soft-strong: #ffedd5;
 }
 
-[data-mode="dark"][data-accent="orange"] {
-  --wisp-accent: #F97316;
-  --wisp-accent-hover: #FB923C;
+[data-mode='dark'][data-accent='orange'] {
+  --wisp-accent: #f97316;
+  --wisp-accent-hover: #fb923c;
   --wisp-accent-soft: #431407;
-  --wisp-accent-soft-strong: #7C2D12;
+  --wisp-accent-soft-strong: #7c2d12;
 }
 
 @theme inline {
@@ -130,8 +130,9 @@
   --color-warning: var(--wisp-warning);
   --color-danger: var(--wisp-danger);
 
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Inter", "Segoe UI", sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Inter', 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Monaco, Consolas, monospace;
 }
 
 @layer base {
@@ -192,7 +193,9 @@
 
 .wisp-modal-enter-active .wisp-modal-panel,
 .wisp-modal-leave-active .wisp-modal-panel {
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease;
+  transition:
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.18s ease;
 }
 
 .wisp-modal-enter-from,
@@ -228,7 +231,9 @@
 
 .wisp-toast-enter-active,
 .wisp-toast-leave-active {
-  transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    opacity 0.18s ease,
+    transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .wisp-toast-enter-from,
