@@ -15,6 +15,7 @@ import {
   Search,
   Zap,
 } from 'lucide-vue-next';
+import TextWithFlags from '@/components/TextWithFlags.vue';
 import { SEARCH_DEBOUNCE_MS } from '@/constants/storage';
 import { useDebouncedRef } from '@/hooks/useDebouncedRef';
 import { useWisp } from '@/store/useWisp';
@@ -24,7 +25,6 @@ import {
   formatExpireDate,
   getDelayTone,
   normalizeProviderSubInfo,
-  resolveProxyChain,
 } from '@/utils/profile-utils';
 
 type SortMode = 'default' | 'delay' | 'name';
@@ -56,7 +56,7 @@ const {
   coreStatus,
   currentActiveNode,
   proxies,
-  proxyGroups,
+  displayProxyGroups,
   proxyProviders,
   isProvidersLoading,
   nodeTimeouts,
@@ -179,18 +179,30 @@ watch(
 );
 
 watch(
-  proxyGroups,
+  displayProxyGroups,
   (groups) => {
     if (groups.length === 0) return;
     const next = { ...expandedGroups.value };
     let changed = false;
     const hasAnyExpanded = groups.some((g) => next[g.name] !== undefined);
-    groups.forEach((group, idx) => {
-      if (next[group.name] === undefined) {
-        next[group.name] = !hasAnyExpanded && idx < 2;
+    if (!hasAnyExpanded) {
+      const activeLeafGroup = currentActiveNode.value.leafGroupName;
+      const targetName =
+        activeLeafGroup && groups.some((g) => g.name === activeLeafGroup)
+          ? activeLeafGroup
+          : groups[0]?.name;
+      for (const group of groups) {
+        next[group.name] = group.name === targetName;
         changed = true;
       }
-    });
+    } else {
+      for (const group of groups) {
+        if (next[group.name] === undefined) {
+          next[group.name] = false;
+          changed = true;
+        }
+      }
+    }
     if (changed) {
       expandedGroups.value = next;
     }
@@ -207,7 +219,7 @@ function getNodeDelay(name: string): number | undefined {
 
 const availableRegions = computed(() => {
   const allNodeNames = new Set<string>();
-  for (const group of proxyGroups.value) {
+  for (const group of displayProxyGroups.value) {
     for (const name of group.all ?? []) {
       allNodeNames.add(name);
     }
@@ -247,36 +259,29 @@ const externalProviderCount = computed(
   () => Object.values(proxyProviders.value).filter((p) => p.vehicleType !== 'Compatible').length,
 );
 
-const activeChainSet = computed(() => {
-  const active = currentActiveNode.value;
-  if (active.mode === 'direct' || !active.groupName) return new Set<string>();
-  return new Set([active.groupName, ...active.chain]);
-});
-
 const groupCards = computed(() => {
   const q = debouncedSearchQuery.value.trim().toLowerCase();
   const activeRegionMatcher =
     selectedRegion.value === 'ALL'
       ? null
       : (REGION_MATCHERS.find((r) => r.id === selectedRegion.value) ?? null);
+  const active = currentActiveNode.value;
 
-  return proxyGroups.value
+  return displayProxyGroups.value
     .map((group) => {
       const allNames = group.all ?? [];
       const allDots = allNames.slice(0, 24).map((name) => getNodeDelay(name));
-      const chain = resolveProxyChain(proxies.value, group.name);
-      const isActiveGroup = activeChainSet.value.has(group.name);
+      const isActiveGroup = active.mode !== 'direct' && active.leafGroupName === group.name;
 
       let nodes = allNames.map((name) => {
         const info = proxies.value[name];
         const delay = getNodeDelay(name);
-        const isSelected = group.now === name;
+        const isActiveSelection = isActiveGroup && active.leafName === name;
         return {
           name,
           type: formatProtocol(info?.type ?? '未知'),
           delay,
-          isSelected,
-          isActiveSelection: isActiveGroup && isSelected,
+          isActiveSelection,
         };
       });
 
@@ -292,7 +297,7 @@ const groupCards = computed(() => {
       }
 
       if (shouldHideTimeout.value) {
-        nodes = nodes.filter((n) => n.delay !== -1 || n.isSelected);
+        nodes = nodes.filter((n) => n.delay !== -1 || n.isActiveSelection);
       }
 
       if (sortMode.value === 'delay') {
@@ -308,7 +313,7 @@ const groupCards = computed(() => {
       return {
         group,
         isActiveGroup,
-        chainLabel: chain.join(' → '),
+        activeLeafLabel: isActiveGroup ? active.leafName : '',
         nodes,
         totalCount: allNames.length,
         dots: allDots,
@@ -399,10 +404,10 @@ async function handleTestGroup(groupName: string) {
 }
 
 async function handleTestAllGroups() {
-  if (isTestingAll.value || proxyGroups.value.length === 0) return;
+  if (isTestingAll.value || displayProxyGroups.value.length === 0) return;
   isTestingAll.value = true;
   try {
-    for (const group of proxyGroups.value) {
+    for (const group of displayProxyGroups.value) {
       if (group.name === 'GLOBAL') continue;
       testingGroups.value = { ...testingGroups.value, [group.name]: true };
       try {
@@ -432,9 +437,10 @@ async function handleSelectNode(groupName: string, groupType: string, nodeName: 
     return;
   }
   await selectNode(groupName, nodeName);
-  const activeGroup = currentActiveNode.value.groupName;
-  if (activeGroup && !activeChainSet.value.has(groupName) && groupName !== activeGroup) {
-    showToast(`已记住「${groupName}」→「${nodeName}」（当前生效分组为「${activeGroup}」）`);
+  if (currentActiveNode.value.mode === 'direct') {
+    showToast(`已选择「${nodeName}」（当前为直连模式）`);
+  } else if (currentActiveNode.value.leafGroupName !== groupName) {
+    showToast(`已为分流规则组「${groupName}」切换至「${nodeName}」`);
   }
 }
 
@@ -481,7 +487,7 @@ async function handleHealthcheckProvider(name: string) {
             "
             @click="subView = 'groups'"
           >
-            策略组 ({{ proxyGroups.length }})
+            策略组 ({{ displayProxyGroups.length }})
           </button>
           <button
             type="button"
@@ -500,7 +506,7 @@ async function handleHealthcheckProvider(name: string) {
 
       <div v-if="coreStatus.running" class="flex items-center gap-1.5 shrink-0">
         <button
-          v-if="subView === 'groups' && proxyGroups.length > 0"
+          v-if="subView === 'groups' && displayProxyGroups.length > 0"
           type="button"
           :disabled="isTestingAll"
           class="h-8 inline-flex items-center gap-1.5 px-3 rounded-xl text-[12px] font-medium bg-accent text-on-accent hover:bg-accent-hover disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
@@ -685,7 +691,7 @@ async function handleHealthcheckProvider(name: string) {
       <!-- Proxy Groups View -->
       <div v-if="subView === 'groups'" class="flex-1 overflow-y-auto p-3.5 md:p-5 space-y-3.5">
         <div
-          v-if="proxyGroups.length === 0"
+          v-if="displayProxyGroups.length === 0"
           class="max-w-sm mx-auto mt-6 text-center bg-surface border border-border rounded-2xl p-6"
         >
           <Gauge class="w-8 h-8 text-muted mx-auto mb-3" />
@@ -750,24 +756,17 @@ async function handleHealthcheckProvider(name: string) {
                   >
                     生效中
                   </span>
-                  <span
-                    v-if="item.chainLabel"
-                    class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium truncate max-w-[230px]"
-                    :class="
-                      item.isActiveGroup ? 'bg-accent-soft text-accent' : 'bg-subtle text-muted'
-                    "
-                    :title="item.chainLabel"
-                  >
-                    {{ item.chainLabel }}
-                  </span>
+                  <TextWithFlags
+                    v-if="item.isActiveGroup && item.activeLeafLabel"
+                    :text="item.activeLeafLabel"
+                    class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full bg-accent-soft text-accent text-[11px] font-medium truncate max-w-[230px]"
+                  />
                 </div>
-                <div
-                  v-if="item.chainLabel"
-                  class="sm:hidden text-[11px] truncate mt-0.5"
-                  :class="item.isActiveGroup ? 'text-accent' : 'text-muted'"
-                >
-                  {{ item.chainLabel }}
-                </div>
+                <TextWithFlags
+                  v-if="item.isActiveGroup && item.activeLeafLabel"
+                  :text="item.activeLeafLabel"
+                  class="sm:hidden text-[11px] text-accent truncate mt-0.5"
+                />
               </div>
             </div>
 
@@ -828,9 +827,7 @@ async function handleHealthcheckProvider(name: string) {
                   isCompactMode ? 'p-2' : 'p-3',
                   node.isActiveSelection
                     ? 'bg-accent-soft border-accent shadow-[0_0_0_1px_var(--wisp-accent)]'
-                    : node.isSelected
-                      ? 'bg-subtle/75 border-border-strong'
-                      : 'bg-surface border-border hover:border-border-strong',
+                    : 'bg-surface border-border hover:border-border-strong',
                 ]"
                 @click="handleSelectNode(item.group.name, item.group.type, node.name)"
                 @contextmenu.prevent="handleTestNode(node.name)"
@@ -840,13 +837,11 @@ async function handleHealthcheckProvider(name: string) {
                   class="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-accent"
                 />
                 <div class="min-w-0 flex-1 pl-0.5">
-                  <div
+                  <TextWithFlags
+                    :text="node.name"
                     class="font-medium text-ink truncate leading-snug"
                     :class="isCompactMode ? 'text-[12px]' : 'text-[13px]'"
-                    :title="node.name"
-                  >
-                    {{ node.name }}
-                  </div>
+                  />
                   <div v-if="!isCompactMode" class="flex items-center gap-1.5 mt-1">
                     <span
                       class="px-1.5 py-0.5 rounded bg-subtle text-[10px] font-medium text-muted leading-none"
@@ -869,11 +864,6 @@ async function handleHealthcheckProvider(name: string) {
                   <Check
                     v-if="node.isActiveSelection && !isCompactMode"
                     class="w-3.5 h-3.5 text-accent shrink-0"
-                  />
-                  <Check
-                    v-else-if="node.isSelected && !isCompactMode"
-                    class="w-3.5 h-3.5 text-muted/70 shrink-0"
-                    title="该分组当前未生效（已记住上次选择）"
                   />
                 </div>
               </div>
@@ -1004,9 +994,10 @@ async function handleHealthcheckProvider(name: string) {
               class="rounded-xl border border-border bg-surface px-3 py-2.5 flex items-center justify-between gap-2"
             >
               <div class="min-w-0 flex-1">
-                <div class="text-[12px] font-medium text-ink truncate" :title="node.name">
-                  {{ node.name }}
-                </div>
+                <TextWithFlags
+                  :text="node.name"
+                  class="text-[12px] font-medium text-ink truncate"
+                />
                 <div class="text-[10px] text-muted mt-0.5">{{ formatProtocol(node.type) }}</div>
               </div>
               <button

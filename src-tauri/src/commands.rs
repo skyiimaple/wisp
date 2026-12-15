@@ -940,7 +940,7 @@ pub fn set_silent_start(
 
 #[tauri::command]
 pub fn enter_lightweight_mode(app: AppHandle) {
-    crate::enter_lightweight_mode(&app, true);
+    crate::enter_lightweight_mode(&app);
 }
 
 #[tauri::command]

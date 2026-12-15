@@ -17,6 +17,7 @@ import {
   Sun,
   X,
 } from 'lucide-vue-next';
+import TextWithFlags from '@/components/TextWithFlags.vue';
 import WispLogo from '@/components/WispLogo.vue';
 import { THEME_COLORS, THEME_MODES, useTheme } from '@/store/useTheme';
 import { useWisp } from '@/store/useWisp';
@@ -160,9 +161,10 @@ onUnmounted(() => {
                 </span>
               </div>
               <div class="text-[11px] text-muted truncate">
-                <template v-if="coreStatus.running">
-                  节点 · {{ currentActiveNode.leafName }}
-                </template>
+                <TextWithFlags
+                  v-if="coreStatus.running"
+                  :text="`节点 · ${currentActiveNode.leafName}`"
+                />
                 <template v-else-if="isRemoteMode">
                   {{ activeBackend ? `后端 · ${activeBackend.name}` : '未配置远端后端' }}
                 </template>

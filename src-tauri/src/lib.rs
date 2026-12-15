@@ -70,7 +70,7 @@ impl IdleLightweightController {
             }
             if let Some(window) = app.get_webview_window("main") {
                 if !window.is_focused().unwrap_or(false) {
-                    enter_lightweight_mode(&app, false);
+                    enter_lightweight_mode(&app);
                 }
             }
         });
@@ -83,6 +83,10 @@ pub struct AppState {
     pub resource_dir: Option<PathBuf>,
     pub core: Arc<CoreManager>,
     pub lightweight_mode: AtomicBool,
+    pub exiting: AtomicBool,
+    pub window_transition_gen: AtomicU64,
+    #[cfg(target_os = "macos")]
+    pub activation_is_accessory: AtomicBool,
     pub idle_lightweight: IdleLightweightController,
     pub tray: tray::TrayState,
 }
@@ -91,15 +95,36 @@ impl AppState {
     pub fn is_lightweight_mode(&self) -> bool {
         self.lightweight_mode.load(Ordering::SeqCst)
     }
+
+    pub fn is_exiting(&self) -> bool {
+        self.exiting.load(Ordering::SeqCst)
+    }
+
+    pub fn set_exiting(&self, value: bool) {
+        self.exiting.store(value, Ordering::SeqCst);
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn set_macos_accessory(&self, app: &AppHandle, accessory: bool) {
+        if self.activation_is_accessory.swap(accessory, Ordering::SeqCst) != accessory {
+            let policy = if accessory {
+                tauri::ActivationPolicy::Accessory
+            } else {
+                tauri::ActivationPolicy::Regular
+            };
+            let _ = app.set_activation_policy(policy);
+        }
+    }
 }
 
 pub fn open_main_window(app: &AppHandle) {
     let state = app.state::<AppState>();
+    state.window_transition_gen.fetch_add(1, Ordering::SeqCst);
     state.idle_lightweight.cancel();
     state.lightweight_mode.store(false, Ordering::SeqCst);
 
     #[cfg(target_os = "macos")]
-    let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
+    state.set_macos_accessory(app, false);
 
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
@@ -114,38 +139,43 @@ pub fn open_main_window(app: &AppHandle) {
             .build();
     }
 
-    tray::sync_tray_interaction_mode(app, false);
-    tray::refresh_tray(app);
+    tray::apply_tray_menu_cached(app);
 }
 
-pub fn enter_lightweight_mode(app: &AppHandle, defer_destroy: bool) {
+pub fn enter_lightweight_mode(app: &AppHandle) {
     let state = app.state::<AppState>();
     state.idle_lightweight.cancel();
+    let gen = state.window_transition_gen.fetch_add(1, Ordering::SeqCst) + 1;
     state.lightweight_mode.store(true, Ordering::SeqCst);
 
-    tray::sync_tray_interaction_mode(app, true);
-    tray::refresh_tray(app);
+    let had_window = if let Some(window) = app.get_webview_window("main") {
+        let _ = window.hide();
+        true
+    } else {
+        false
+    };
 
-    if defer_destroy {
+    tray::apply_tray_menu_cached(app);
+
+    if had_window {
         let handle = app.clone();
         tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(Duration::from_millis(30)).await;
+            tokio::time::sleep(Duration::from_millis(120)).await;
             let state = handle.state::<AppState>();
-            if !state.is_lightweight_mode() {
+            if !state.is_lightweight_mode()
+                || state.window_transition_gen.load(Ordering::SeqCst) != gen
+            {
                 return;
             }
             if let Some(window) = handle.get_webview_window("main") {
                 let _ = window.destroy();
             }
             #[cfg(target_os = "macos")]
-            let _ = handle.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            state.set_macos_accessory(&handle, true);
         });
     } else {
-        if let Some(window) = app.get_webview_window("main") {
-            let _ = window.destroy();
-        }
         #[cfg(target_os = "macos")]
-        let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+        state.set_macos_accessory(app, true);
     }
 }
 
@@ -166,6 +196,10 @@ pub fn run() {
                 resource_dir: resource_dir.clone(),
                 core: core.clone(),
                 lightweight_mode: AtomicBool::new(silent),
+                exiting: AtomicBool::new(false),
+                window_transition_gen: AtomicU64::new(0),
+                #[cfg(target_os = "macos")]
+                activation_is_accessory: AtomicBool::new(false),
                 idle_lightweight: IdleLightweightController::new(),
                 tray: tray::TrayState::new(),
             });
@@ -202,7 +236,8 @@ pub fn run() {
 
             if silent {
                 #[cfg(target_os = "macos")]
-                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+                app.state::<AppState>()
+                    .set_macos_accessory(app.handle(), true);
             } else {
                 open_main_window(app.handle());
             }
@@ -211,15 +246,24 @@ pub fn run() {
         .on_window_event(|window, event| {
             if window.label() == "main" {
                 match event {
+                    WindowEvent::CloseRequested { api, .. } => {
+                        let app = window.app_handle();
+                        let state = app.state::<AppState>();
+                        if !state.is_exiting() {
+                            api.prevent_close();
+                            enter_lightweight_mode(app);
+                        }
+                    }
                     WindowEvent::Destroyed => {
                         let app = window.app_handle();
                         let state = app.state::<AppState>();
                         state.idle_lightweight.cancel();
-                        state.lightweight_mode.store(true, Ordering::SeqCst);
-                        #[cfg(target_os = "macos")]
-                        let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-                        tray::sync_tray_interaction_mode(app, true);
-                        tray::refresh_tray(app);
+                        let was_lightweight = state.lightweight_mode.swap(true, Ordering::SeqCst);
+                        if !was_lightweight {
+                            #[cfg(target_os = "macos")]
+                            state.set_macos_accessory(app, true);
+                            tray::apply_tray_menu_cached(app);
+                        }
                     }
                     WindowEvent::Focused(true) => {
                         window
@@ -288,6 +332,8 @@ pub fn run() {
         RunEvent::ExitRequested { api, code, .. } => {
             if code.is_none() {
                 api.prevent_exit();
+            } else {
+                app_handle.state::<AppState>().set_exiting(true);
             }
         }
         #[cfg(target_os = "macos")]

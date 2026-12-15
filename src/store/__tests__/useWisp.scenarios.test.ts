@@ -464,4 +464,63 @@ describe('useWisp scenarios & concurrency resilience', () => {
     expect(wisp.toastMessage.value?.tone).toBe('error');
     expect(vi.mocked(tauriBridge.setAutoLightweight).mock.calls.length).toBe(callsBeforeInvalid);
   });
+
+  it('cascades node selection through wrapper groups so clicking any node activates it immediately', async () => {
+    const wisp = useWisp();
+    setActiveBackend(LOCAL_BACKEND_ID);
+    wisp.coreStatus.value = {
+      running: true,
+      port: 19090,
+      secret: 'sec',
+      binaryPath: '/app/mihomo',
+      version: 'v1.19.34',
+      lastError: null,
+    };
+    wisp.settings.value = { ...mockTauriState.settings, mode: 'rule' };
+    wisp.rules.value = [];
+
+    const liveProxies: Record<string, { name: string; type: string; all?: string[]; now?: string }> = {
+      GLOBAL: { name: 'GLOBAL', type: 'Selector', all: ['美国固定IP', '日本固定IP'], now: '美国固定IP' },
+      美国固定IP: { name: '美国固定IP', type: 'Selector', all: ['美国-anyt🇺🇸'], now: '美国-anyt🇺🇸' },
+      日本固定IP: { name: '日本固定IP', type: 'Selector', all: ['日本-固定IP-anyt-1🇯🇵'], now: '日本-固定IP-anyt-1🇯🇵' },
+      AI云边规则选组: { name: 'AI云边规则选组', type: 'Selector', all: ['美国固定IP', '日本固定IP'], now: '美国固定IP' },
+      '美国-anyt🇺🇸': { name: '美国-anyt🇺🇸', type: 'anytls' },
+      '日本-固定IP-anyt-1🇯🇵': { name: '日本-固定IP-anyt-1🇯🇵', type: 'anytls' },
+    };
+
+    vi.mocked(tauriBridge.mihomoRequest).mockImplementation(async (method: string, path: string, body?: unknown) => {
+      if (method === 'PUT' && path.startsWith('/proxies/')) {
+        const groupName = decodeURIComponent(path.slice('/proxies/'.length));
+        const selected = (body as { name: string }).name;
+        if (liveProxies[groupName]) {
+          liveProxies[groupName] = { ...liveProxies[groupName], now: selected };
+        }
+        return {};
+      }
+      if (path === '/proxies') return { proxies: { ...liveProxies } };
+      return {};
+    });
+
+    await wisp.refreshProxies();
+    expect(wisp.displayProxyGroups.value.map((g) => g.name)).toEqual(['美国固定IP', '日本固定IP']);
+    expect(wisp.currentActiveNode.value).toMatchObject({
+      leafGroupName: '美国固定IP',
+      leafName: '美国-anyt🇺🇸',
+    });
+
+    await wisp.selectNode('日本固定IP', '日本-固定IP-anyt-1🇯🇵');
+
+    const putCalls = vi
+      .mocked(tauriBridge.mihomoRequest)
+      .mock.calls.filter(([method]) => method === 'PUT');
+    expect(putCalls).toEqual([
+      ['PUT', `/proxies/${encodeURIComponent('日本固定IP')}`, { name: '日本-固定IP-anyt-1🇯🇵' }],
+      ['PUT', `/proxies/${encodeURIComponent('AI云边规则选组')}`, { name: '日本固定IP' }],
+    ]);
+    expect(wisp.currentActiveNode.value).toMatchObject({
+      groupName: 'AI云边规则选组',
+      leafGroupName: '日本固定IP',
+      leafName: '日本-固定IP-anyt-1🇯🇵',
+    });
+  });
 });

@@ -14,6 +14,7 @@ import {
   Settings,
   ShieldCheck,
 } from 'lucide-vue-next';
+import TextWithFlags from '@/components/TextWithFlags.vue';
 import WispLogo from '@/components/WispLogo.vue';
 import { useWisp } from '@/store/useWisp';
 import { formatDelay, getDelayTone } from '@/utils/profile-utils';
@@ -371,21 +372,23 @@ function handleCollapsedModeClick(event: Event) {
           type="button"
           class="w-full bg-surface border border-border hover:border-accent/50 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
           @click="
-            currentActiveNode.groupName
-              ? navigateToProxyGroup(currentActiveNode.groupName)
+            currentActiveNode.leafGroupName || currentActiveNode.groupName
+              ? navigateToProxyGroup((currentActiveNode.leafGroupName || currentActiveNode.groupName)!)
               : (activeTab = 'proxies')
           "
         >
           <div class="min-w-0 flex-1">
             <div class="text-[10px] text-muted leading-none">
-              当前节点{{ currentActiveNode.groupName ? ` · ${currentActiveNode.groupName}` : '' }}
+              当前节点{{
+                currentActiveNode.leafGroupName || currentActiveNode.groupName
+                  ? ` · ${currentActiveNode.leafGroupName || currentActiveNode.groupName}`
+                  : ''
+              }}
             </div>
-            <div
+            <TextWithFlags
+              :text="currentActiveNode.leafName"
               class="text-[12px] font-medium text-ink truncate mt-1"
-              :title="currentActiveNode.leafName"
-            >
-              {{ currentActiveNode.leafName }}
-            </div>
+            />
           </div>
           <span
             v-if="currentActiveNode.delay !== undefined"

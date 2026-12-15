@@ -22,6 +22,7 @@ import {
   X,
   Zap,
 } from 'lucide-vue-next';
+import TextWithFlags from '@/components/TextWithFlags.vue';
 import { useWisp } from '@/store/useWisp';
 import {
   aggregateTopChains,
@@ -30,7 +31,6 @@ import {
   formatDelay,
   formatSpeed,
   getDelayTone,
-  resolveProxyChain,
 } from '@/utils/profile-utils';
 import type { IDnsQueryResponse, IMihomoConnection, ProxyMode, ITrafficTick } from '@/types';
 
@@ -44,10 +44,8 @@ const {
   runtimeInfo,
   settings,
   activeProfile,
-  proxies,
-  proxyGroups,
+  displayProxyGroups,
   currentActiveNode,
-  nodeTimeouts,
   isLoading,
   isRemoteMode,
   activeBackend,
@@ -224,18 +222,15 @@ const usagePercent = computed(() => {
 });
 
 const previewGroups = computed(() => {
-  return proxyGroups.value.slice(0, 6).map((group) => {
-    const chain = resolveProxyChain(proxies.value, group.name);
-    const leaf = chain[chain.length - 1] ?? group.now;
-    const nodeInfo = leaf ? proxies.value[leaf] : undefined;
-    const hist = nodeInfo?.history;
-    const rawDelay = hist && hist.length > 0 ? hist[hist.length - 1].delay : undefined;
-    const delay = leaf && nodeTimeouts.value[leaf] ? -1 : rawDelay;
+  const active = currentActiveNode.value;
+  return displayProxyGroups.value.slice(0, 6).map((group) => {
+    const isActive = active.mode !== 'direct' && active.leafGroupName === group.name;
     return {
       name: group.name,
       type: group.type,
-      now: chain.length > 0 ? chain.join(' → ') : group.now || '未选择',
-      delay,
+      isActive,
+      now: isActive ? active.leafName : '点击选择节点',
+      delay: isActive ? active.delay : undefined,
       count: group.all?.length ?? 0,
     };
   });
@@ -421,19 +416,15 @@ async function handleDnsQuery() {
                 {{ currentActiveNode.protocol }}
               </span>
             </div>
-            <div
+            <TextWithFlags
+              :text="currentActiveNode.leafName"
               class="text-[15px] font-semibold text-ink truncate mt-0.5"
-              :title="currentActiveNode.leafName"
-            >
-              {{ currentActiveNode.leafName }}
-            </div>
-            <div
+            />
+            <TextWithFlags
               v-if="currentActiveNode.groupName && currentActiveNode.chain.length > 0"
+              :text="[currentActiveNode.groupName, ...currentActiveNode.chain].join(' → ')"
               class="text-[11px] text-muted truncate mt-0.5"
-              :title="[currentActiveNode.groupName, ...currentActiveNode.chain].join(' → ')"
-            >
-              {{ [currentActiveNode.groupName, ...currentActiveNode.chain].join(' → ') }}
-            </div>
+            />
           </div>
         </div>
 
@@ -458,8 +449,8 @@ async function handleDnsQuery() {
             type="button"
             class="h-8 inline-flex items-center gap-1 px-3 rounded-xl bg-accent-soft text-accent text-[12px] font-medium hover:bg-accent-soft-strong cursor-pointer whitespace-nowrap"
             @click="
-              currentActiveNode.groupName
-                ? navigateToProxyGroup(currentActiveNode.groupName)
+              currentActiveNode.leafGroupName || currentActiveNode.groupName
+                ? navigateToProxyGroup((currentActiveNode.leafGroupName || currentActiveNode.groupName)!)
                 : (activeTab = 'proxies')
             "
           >
@@ -754,9 +745,10 @@ async function handleDnsQuery() {
           >
             <div class="flex items-center justify-between gap-2 text-[12px]">
               <div class="flex items-center gap-2 min-w-0">
-                <span class="font-mono text-ink truncate group-hover:text-accent transition-colors">
-                  {{ item.label }}
-                </span>
+                <TextWithFlags
+                  :text="item.label"
+                  class="font-mono text-ink truncate group-hover:text-accent transition-colors"
+                />
                 <span
                   class="px-1.5 py-0.5 rounded bg-subtle text-[10px] font-mono tabular-nums text-muted shrink-0"
                 >
@@ -992,7 +984,7 @@ async function handleDnsQuery() {
               class="text-[12px] text-accent hover:underline cursor-pointer whitespace-nowrap"
               @click="activeTab = 'proxies'"
             >
-              查看全部 ({{ proxyGroups.length }})
+              查看全部 ({{ displayProxyGroups.length }})
             </button>
           </div>
 
@@ -1031,10 +1023,21 @@ async function handleDnsQuery() {
                   <span class="px-1.5 py-0.5 rounded bg-subtle text-[10px] text-muted shrink-0">
                     {{ group.count }}
                   </span>
+                  <span
+                    v-if="group.isActive"
+                    class="px-1.5 py-0.5 rounded-full bg-fast/15 text-fast text-[10px] font-medium shrink-0"
+                  >
+                    生效中
+                  </span>
                 </div>
-                <div class="text-[11px] text-muted truncate mt-0.5">{{ group.now }}</div>
+                <TextWithFlags
+                  :text="group.now"
+                  class="text-[11px] truncate mt-0.5"
+                  :class="group.isActive ? 'text-accent font-medium' : 'text-muted'"
+                />
               </div>
               <span
+                v-if="group.isActive"
                 class="text-[12px] font-mono tabular-nums font-medium shrink-0"
                 :class="delayClass(group.delay)"
               >

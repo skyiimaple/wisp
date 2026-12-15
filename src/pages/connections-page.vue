@@ -11,6 +11,7 @@ import {
   Trash2,
   X,
 } from 'lucide-vue-next';
+import TextWithFlags from '@/components/TextWithFlags.vue';
 import { CONNECTION_ROW_HEIGHT_PX, SEARCH_DEBOUNCE_MS } from '@/constants/storage';
 import { useDebouncedRef } from '@/hooks/useDebouncedRef';
 import { useVirtualWindow } from '@/hooks/useVirtualWindow';
@@ -515,12 +516,10 @@ async function copyInspectedJson() {
                     </span>
                   </td>
                   <td class="py-2.5 px-3 max-w-[200px]">
-                    <span
+                    <TextWithFlags
+                      :text="safeChains(conn).slice().reverse().join(' → ')"
                       class="inline-block max-w-full truncate px-2 py-0.5 rounded-full bg-accent-soft text-accent text-[11px] font-medium"
-                      :title="safeChains(conn).slice().reverse().join(' → ')"
-                    >
-                      {{ safeChains(conn).slice().reverse().join(' → ') }}
-                    </span>
+                    />
                   </td>
                   <td
                     class="py-2.5 px-3 text-right font-mono tabular-nums text-muted whitespace-nowrap"
@@ -604,11 +603,10 @@ async function copyInspectedJson() {
               <span class="px-2 py-0.5 rounded-md bg-subtle text-muted truncate max-w-full">
                 {{ conn.rule }}{{ conn.rulePayload ? `(${conn.rulePayload})` : '' }}
               </span>
-              <span
+              <TextWithFlags
+                :text="safeChains(conn).slice().reverse().join(' → ')"
                 class="px-2 py-0.5 rounded-full bg-accent-soft text-accent font-medium truncate max-w-full"
-              >
-                {{ safeChains(conn).slice().reverse().join(' → ') }}
-              </span>
+              />
             </div>
 
             <div
@@ -712,9 +710,10 @@ async function copyInspectedJson() {
             </div>
             <div class="px-3 py-2 flex justify-between gap-3">
               <span class="text-muted shrink-0">代理链</span>
-              <span class="text-accent font-medium text-right break-all">
-                {{ safeChains(inspectedConn).slice().reverse().join(' → ') }}
-              </span>
+              <TextWithFlags
+                :text="safeChains(inspectedConn).slice().reverse().join(' → ')"
+                class="text-accent font-medium text-right break-all"
+              />
             </div>
             <div class="px-3 py-2 flex justify-between gap-3">
               <span class="text-muted shrink-0">流量统计</span>

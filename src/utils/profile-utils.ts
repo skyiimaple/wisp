@@ -402,6 +402,113 @@ export function resolvePrimaryEntryGroup(
   return groups.find((g) => g.name !== 'GLOBAL') ?? groups[0] ?? null;
 }
 
+/**
+ * Filter out redundant pure-wrapper Selector groups (whose members are all other Selector groups)
+ * and `GLOBAL` in rule mode (when other groups exist), so the UI surfaces concrete node groups directly.
+ */
+export function filterDisplayProxyGroups(
+  groups: IMihomoProxy[],
+  proxies: Record<string, IMihomoProxy>,
+  mode: ProxyMode,
+): IMihomoProxy[] {
+  if (groups.length === 0) return groups;
+
+  const selectorGroupSet = new Set(
+    groups.filter((g) => g.type === 'Selector').map((g) => g.name),
+  );
+  for (const item of Object.values(proxies)) {
+    if (item.type === 'Selector') {
+      selectorGroupSet.add(item.name);
+    }
+  }
+
+  const isPureSelectorWrapper = (g: IMihomoProxy): boolean => {
+    if (g.name === 'GLOBAL' || g.type !== 'Selector') return false;
+    const members = g.all ?? [];
+    return (
+      members.length > 0
+      && members.every((m) => m !== g.name && selectorGroupSet.has(m))
+    );
+  };
+
+  let filtered = groups.filter((g) => !isPureSelectorWrapper(g));
+  if (mode === 'rule') {
+    const nonGlobal = filtered.filter((g) => g.name !== 'GLOBAL');
+    if (nonGlobal.length > 0) {
+      filtered = nonGlobal;
+    }
+  }
+
+  return filtered.length > 0 ? filtered : groups;
+}
+
+/**
+ * Compute bottom-up Mihomo proxy selection steps so selecting any node in a Selector group
+ * automatically cascades through any ancestor Selector groups to the active entry group.
+ */
+export function resolveSelectionCascade(
+  proxies: Record<string, IMihomoProxy>,
+  groups: IMihomoProxy[],
+  mode: ProxyMode,
+  rules: IMihomoRule[],
+  targetGroup: string,
+  targetNode: string,
+): Array<{ group: string; node: string }> {
+  const steps: Array<{ group: string; node: string }> = [
+    { group: targetGroup, node: targetNode },
+  ];
+
+  if (mode === 'direct') {
+    return steps;
+  }
+
+  const entryGroup = resolvePrimaryEntryGroup(groups, mode, rules);
+  if (!entryGroup || entryGroup.name === targetGroup) {
+    return steps;
+  }
+
+  if (entryGroup.type === 'Selector') {
+    const queue: string[][] = [[entryGroup.name]];
+    const visited = new Set<string>([entryGroup.name]);
+    let foundPath: string[] | null = null;
+
+    while (queue.length > 0) {
+      const path = queue.shift()!;
+      const tail = path[path.length - 1];
+      if (tail === targetGroup) {
+        foundPath = path;
+        break;
+      }
+      const tailProxy = proxies[tail];
+      if (!tailProxy || tailProxy.type !== 'Selector') continue;
+      for (const member of tailProxy.all ?? []) {
+        if (visited.has(member)) continue;
+        if (member === targetGroup || proxies[member]?.type === 'Selector') {
+          visited.add(member);
+          queue.push([...path, member]);
+        }
+      }
+    }
+
+    if (foundPath) {
+      for (let i = foundPath.length - 2; i >= 0; i -= 1) {
+        const parentGroup = foundPath[i];
+        const childTarget = foundPath[i + 1];
+        if (proxies[parentGroup]?.now !== childTarget) {
+          steps.push({ group: parentGroup, node: childTarget });
+        }
+      }
+      return steps;
+    }
+
+    if ((entryGroup.all ?? []).includes(targetNode) && entryGroup.now !== targetNode) {
+      steps.push({ group: entryGroup.name, node: targetNode });
+    }
+  }
+
+  return steps;
+}
+
 function parseVersionParts(raw?: string | null): number[] {
   if (!raw) return [];
   const cleaned = raw

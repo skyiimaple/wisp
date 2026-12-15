@@ -7,6 +7,7 @@ import {
   buildShellProxyCommand,
   compareVersions,
   deriveProfileName,
+  filterDisplayProxyGroups,
   formatBytes,
   formatDelay,
   formatSafeDateTime,
@@ -17,6 +18,7 @@ import {
   parseSubscriptionUserInfo,
   resolvePrimaryEntryGroup,
   resolveProxyChain,
+  resolveSelectionCascade,
 } from '@/utils/profile-utils';
 
 interface IRuntimeYamlDoc {
@@ -469,5 +471,87 @@ rules:
 
     expect(aggregateTopHosts(malformed)[0]).toMatchObject({ label: '未知目标', total: 30 });
     expect(aggregateTopChains(malformed)[0]).toMatchObject({ label: 'DIRECT', total: 30 });
+  });
+
+  it('filters pure wrapper Selector groups and GLOBAL in rule mode with safe fallback', () => {
+    const proxies: Record<string, IMihomoProxy> = {
+      GLOBAL: { name: 'GLOBAL', type: 'Selector', all: ['Entry', 'HK', 'JP'], now: 'Entry' },
+      Entry: { name: 'Entry', type: 'Selector', all: ['HK', 'JP'], now: 'HK' },
+      HK: { name: 'HK', type: 'Selector', all: ['HK-1', 'HK-2'], now: 'HK-1' },
+      JP: { name: 'JP', type: 'Selector', all: ['JP-1'], now: 'JP-1' },
+      'HK-1': { name: 'HK-1', type: 'Shadowsocks' },
+      'HK-2': { name: 'HK-2', type: 'Shadowsocks' },
+      'JP-1': { name: 'JP-1', type: 'Shadowsocks' },
+    };
+    const ordered = orderProxyGroups(proxies, [{ type: 'MATCH', payload: '', proxy: 'Entry' }]);
+
+    const ruleDisplay = filterDisplayProxyGroups(ordered, proxies, 'rule');
+    expect(ruleDisplay.map((g) => g.name)).toEqual(['HK', 'JP']);
+
+    const globalDisplay = filterDisplayProxyGroups(ordered, proxies, 'global');
+    expect(globalDisplay.map((g) => g.name)).toEqual(['HK', 'JP', 'GLOBAL']);
+
+    // Fallback: if all groups were pure wrappers, never return an empty array
+    const wrapperOnlyProxies: Record<string, IMihomoProxy> = {
+      GroupA: { name: 'GroupA', type: 'Selector', all: ['GroupB'], now: 'GroupB' },
+      GroupB: { name: 'GroupB', type: 'Selector', all: ['GroupA'], now: 'GroupA' },
+    };
+    const wrapperOrdered = orderProxyGroups(wrapperOnlyProxies, []);
+    expect(filterDisplayProxyGroups(wrapperOrdered, wrapperOnlyProxies, 'rule')).toHaveLength(2);
+  });
+
+  it('resolves bottom-up cascade steps across nested Selector groups, global, and direct modes', () => {
+    const proxies: Record<string, IMihomoProxy> = {
+      GLOBAL: { name: 'GLOBAL', type: 'Selector', all: ['Entry', 'HK', 'JP', 'JP-1'], now: 'Entry' },
+      Entry: { name: 'Entry', type: 'Selector', all: ['HK', 'JP'], now: 'HK' },
+      HK: { name: 'HK', type: 'Selector', all: ['HK-1'], now: 'HK-1' },
+      JP: { name: 'JP', type: 'Selector', all: ['JP-1', 'JP-2'], now: 'JP-1' },
+      'HK-1': { name: 'HK-1', type: 'Shadowsocks' },
+      'JP-1': { name: 'JP-1', type: 'Shadowsocks' },
+      'JP-2': { name: 'JP-2', type: 'Shadowsocks' },
+    };
+    const rules: IMihomoRule[] = [{ type: 'MATCH', payload: '', proxy: 'Entry' }];
+    const groups = orderProxyGroups(proxies, rules);
+
+    // Selecting JP-2 inside inactive group JP cascades JP -> JP-2 first, then Entry -> JP
+    expect(resolveSelectionCascade(proxies, groups, 'rule', rules, 'JP', 'JP-2')).toEqual([
+      { group: 'JP', node: 'JP-2' },
+      { group: 'Entry', node: 'JP' },
+    ]);
+
+    // Even if JP already had now === 'JP-1', clicking JP-1 still switches Entry -> JP
+    expect(resolveSelectionCascade(proxies, groups, 'rule', rules, 'JP', 'JP-1')).toEqual([
+      { group: 'JP', node: 'JP-1' },
+      { group: 'Entry', node: 'JP' },
+    ]);
+
+    // Selecting inside already-active HK does not emit redundant Entry -> HK step
+    expect(resolveSelectionCascade(proxies, groups, 'rule', rules, 'HK', 'HK-1')).toEqual([
+      { group: 'HK', node: 'HK-1' },
+    ]);
+
+    // Global mode cascades directly when GLOBAL contains target, or through Entry when nested
+    expect(resolveSelectionCascade(proxies, groups, 'global', rules, 'JP', 'JP-2')).toEqual([
+      { group: 'JP', node: 'JP-2' },
+      { group: 'GLOBAL', node: 'JP' },
+    ]);
+
+    const nestedGlobalProxies: Record<string, IMihomoProxy> = {
+      ...proxies,
+      GLOBAL: { name: 'GLOBAL', type: 'Selector', all: ['Entry'], now: 'HK' },
+    };
+    const nestedGroups = orderProxyGroups(nestedGlobalProxies, rules);
+    expect(
+      resolveSelectionCascade(nestedGlobalProxies, nestedGroups, 'global', rules, 'JP', 'JP-2'),
+    ).toEqual([
+      { group: 'JP', node: 'JP-2' },
+      { group: 'Entry', node: 'JP' },
+      { group: 'GLOBAL', node: 'Entry' },
+    ]);
+
+    // Direct mode never cascades ancestors
+    expect(resolveSelectionCascade(proxies, groups, 'direct', rules, 'JP', 'JP-2')).toEqual([
+      { group: 'JP', node: 'JP-2' },
+    ]);
   });
 });

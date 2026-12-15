@@ -222,6 +222,7 @@ export interface IRuntimeInfo {
 export interface IActiveNodeSummary {
   mode: ProxyMode;
   groupName: string | null;
+  leafGroupName: string | null;
   leafName: string;
   chain: string[];
   protocol: string | null;

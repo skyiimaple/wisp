@@ -7,9 +7,11 @@ import {
   compareVersions,
   createProfileId,
   deriveProfileName,
+  filterDisplayProxyGroups,
   orderProxyGroups,
   resolvePrimaryEntryGroup,
   resolveProxyChain,
+  resolveSelectionCascade,
 } from '@/utils/profile-utils';
 import { tauriBridge } from '@/api/tauri-bridge';
 import { CORE_UPDATE_CHECK_KEY } from '@/constants/storage';
@@ -131,12 +133,17 @@ const activeProfile = computed(
 
 const proxyGroups = computed(() => orderProxyGroups(proxies.value, rules.value));
 
+const displayProxyGroups = computed(() =>
+  filterDisplayProxyGroups(proxyGroups.value, proxies.value, settings.value.mode),
+);
+
 const currentActiveNode = computed<IActiveNodeSummary>(() => {
   const mode = settings.value.mode;
   if (mode === 'direct') {
     return {
       mode,
       groupName: null,
+      leafGroupName: null,
       leafName: '直连 (DIRECT)',
       chain: ['DIRECT'],
       protocol: 'Direct',
@@ -150,6 +157,7 @@ const currentActiveNode = computed<IActiveNodeSummary>(() => {
     return {
       mode,
       groupName: null,
+      leafGroupName: null,
       leafName: coreStatus.value.running ? '未选择节点' : '内核未运行',
       chain: [],
       protocol: null,
@@ -158,6 +166,9 @@ const currentActiveNode = computed<IActiveNodeSummary>(() => {
   }
 
   const chain = resolveProxyChain(proxies.value, entryGroup.name);
+  const fullPath = [entryGroup.name, ...chain];
+  const leafGroupName =
+    fullPath.length >= 2 ? fullPath[fullPath.length - 2] : entryGroup.name;
   const leafName = chain[chain.length - 1] ?? entryGroup.now ?? '未选择节点';
   const leafProxy = proxies.value[leafName];
   const hist = leafProxy?.history;
@@ -167,6 +178,7 @@ const currentActiveNode = computed<IActiveNodeSummary>(() => {
   return {
     mode,
     groupName: entryGroup.name,
+    leafGroupName,
     leafName,
     chain,
     protocol: leafProxy?.type ?? null,
@@ -205,7 +217,15 @@ async function refreshRuntimeInfo(expectedGen = refreshGeneration) {
 }
 
 function navigateToProxyGroup(groupName: string) {
-  focusedProxyGroup.value = groupName;
+  const visibleNames = new Set(displayProxyGroups.value.map((g) => g.name));
+  if (visibleNames.has(groupName)) {
+    focusedProxyGroup.value = groupName;
+  } else {
+    const chain = resolveProxyChain(proxies.value, groupName);
+    const matchingInChain = [...chain].reverse().find((name) => visibleNames.has(name));
+    focusedProxyGroup.value =
+      matchingInChain ?? currentActiveNode.value.leafGroupName ?? groupName;
+  }
   activeTab.value = 'proxies';
 }
 
@@ -945,7 +965,17 @@ async function selectNode(group: string, nodeName: string) {
   const client = getClient();
   if (!client) return;
   try {
-    await client.selectProxy(group, nodeName);
+    const steps = resolveSelectionCascade(
+      proxies.value,
+      proxyGroups.value,
+      settings.value.mode,
+      rules.value,
+      group,
+      nodeName,
+    );
+    for (const step of steps) {
+      await client.selectProxy(step.group, step.node);
+    }
     await refreshProxies();
   } catch (err) {
     showToast(err instanceof Error ? err.message : String(err), 'error');
@@ -1317,6 +1347,7 @@ export function useWisp() {
     activeProfile,
     proxies,
     proxyGroups,
+    displayProxyGroups,
     currentActiveNode,
     proxyProviders,
     ruleProviders,

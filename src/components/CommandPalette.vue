@@ -20,6 +20,7 @@ import {
   Sun,
   Wifi,
 } from 'lucide-vue-next';
+import TextWithFlags from '@/components/TextWithFlags.vue';
 import { THEME_COLORS, THEME_MODES, useTheme } from '@/store/useTheme';
 import { useWisp } from '@/store/useWisp';
 
@@ -39,7 +40,8 @@ const {
   isCommandPaletteOpen,
   coreStatus,
   settings,
-  proxyGroups,
+  displayProxyGroups,
+  currentActiveNode,
   isRemoteMode,
   navigateToProxyGroup,
   changeMode,
@@ -323,13 +325,16 @@ const actions = computed<IPaletteAction[]>(() => {
     });
   }
 
-  for (const group of proxyGroups.value.slice(0, 12)) {
+  for (const group of displayProxyGroups.value.slice(0, 12)) {
+    const isActiveGroup =
+      currentActiveNode.value.mode !== 'direct'
+      && currentActiveNode.value.leafGroupName === group.name;
     list.push({
       id: `group-${group.name}`,
       group: '策略组跳转',
       label: `定位策略组：${group.name}`,
-      hint: group.now || undefined,
-      keywords: `group proxy 策略组 ${group.name} ${group.now || ''}`,
+      hint: isActiveGroup ? currentActiveNode.value.leafName : undefined,
+      keywords: `group proxy 策略组 ${group.name} ${isActiveGroup ? currentActiveNode.value.leafName : ''}`,
       icon: Globe,
       run: () => navigateToProxyGroup(group.name),
     });
@@ -475,12 +480,11 @@ onUnmounted(() => {
             </div>
 
             <div class="flex items-center gap-1.5 shrink-0">
-              <span
+              <TextWithFlags
                 v-if="item.hint"
+                :text="item.hint"
                 class="px-2 py-0.5 rounded-full bg-subtle text-[10px] font-mono text-muted max-w-[120px] truncate"
-              >
-                {{ item.hint }}
-              </span>
+              />
               <CornerDownLeft v-if="idx === selectedIndex" class="w-3.5 h-3.5 text-accent" />
             </div>
           </button>
