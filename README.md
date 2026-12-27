@@ -1,20 +1,43 @@
+<div align="center">
+
+<img src="./src-tauri/icons/128x128.png" width="72" alt="Wisp 图标" />
+
 # Wisp
 
-基于 **Tauri 2 + Vue 3 + TypeScript + Tailwind CSS v4** 构建的轻量跨平台桌面代理客户端，内置 **Mihomo (Clash Meta) `v1.19.34`** 单核运行，无需依赖外部客户端或额外安装内核。
+轻量跨平台桌面代理客户端 · Tauri 2 + Vue 3 + 内置 Mihomo `v1.19.34`
+
+[核心特性](#核心特性) · [快速上手](#快速上手) · [架构与脚本](#架构与工程详情) · [开源致谢](./THIRD_PARTY_NOTICES.md)
+
+</div>
+
+<br />
 
 ## 核心特性
 
-- **开箱即用的内置核心**：打包阶段自动内置 Mihomo sidecar（支持 **macOS Apple Silicon** 与 **Windows x64**）及轻量 GeoIP 数据库 `Country.mmdb`，同时支持随时切换至局域网或远端 Mihomo REST API 后端。
-- **可靠的 TUN 虚拟网卡模式**：默认采用 `gVisor` 协议栈与 `MTU 1500`；macOS 下支持一键管理员授权（`setuid` 本地副本），开启 TUN 时自动接管主网络服务 DNS 并防止 IPv6/DHCP DNS 泄漏，关闭或退出时自动还原原 DNS。
-- **系统代理与路由控制**：支持 macOS（`networksetup`）与 Windows（`sysproxy`）一键开关系统代理；支持 `规则 (Rule)` / `全局 (Global)` / `直连 (Direct)` 三模式切换及出口连通性检测。
-- **订阅与节点管理**：支持订阅 URL 与本地 YAML 导入、定时更新、流量/到期解析、自动识别 `MATCH` 规则与顶层策略组、延迟测速、Proxy Providers 更新、实时连接/日志查看与 DNS/FakeIP 缓存清理。
-- **轻量化后台驻留**：关闭主窗口后立即销毁 WebView 渲染进程以释放内存，仅保留系统托盘与 Mihomo 内核后台运行；内置开机自启、静默启动到托盘、`Cmd/Ctrl + K` 命令面板与多套主题色。
+- **开箱即用内置内核**：打包阶段自动内置 Mihomo (Clash Meta) `v1.19.34` sidecar（支持 **macOS Apple Silicon** 与 **Windows x64**）及 `Country.mmdb`，同时支持切换至局域网或远端 Mihomo REST API。
+- **可靠的 TUN 虚拟网卡**：默认 `gVisor` 协议栈 + `MTU 1500`；macOS 一键授权（`setuid` 本地副本），开启时自动接管主网络服务 DNS 防泄漏，关闭或退出自动还原。
+- **系统代理与订阅管理**：支持 macOS / Windows 一键系统代理、`规则 / 全局 / 直连` 三模式切换、订阅定时更新、流量/到期解析、延迟测速与实时连接/日志查看。
+- **极致轻量后台驻留**：关闭主窗口立即销毁 WebView 释放内存，仅留系统托盘与内核后台运行；支持开机自启、静默托盘启动与 `Cmd/Ctrl + K` 命令面板。
 
-## 技术栈与目录结构
+## 快速上手
+
+```bash
+pnpm install
+pnpm prepare:core    # 下载当前系统对应的 Mihomo 内核与 Country.mmdb
+pnpm tauri dev       # 启动桌面端开发模式
+```
+
+> 运行要求：Node.js `>= 20` / pnpm / Rust 工具链（`cargo` / `rustc`）。如需同时准备 macOS Apple Silicon 与 Windows x64 内核，请运行 `pnpm prepare:core:all`。
+
+## 架构与工程详情
+
+<details>
+<summary>查看技术栈、目录结构与数据目录</summary>
+
+<br />
 
 - **前端**：Vue 3、TypeScript、Vite 6、Tailwind CSS v4、Lucide Icons
-- **桌面端 / Rust 后端**：Tauri 2、Reqwest、Tokio
-- **代理内核**：MetaCubeX / Mihomo `v1.19.34` + `Country.mmdb`
+- **桌面端 / 内核**：Tauri 2、Reqwest、Tokio、MetaCubeX / Mihomo `v1.19.34` + `Country.mmdb`
 
 ```text
 wisp/
@@ -32,52 +55,26 @@ wisp/
     └── src/                  # 内核生命周期、系统代理与 DNS 接管、托盘、命令绑定
 ```
 
-## 快速开始
+- **数据目录**：macOS 为 `~/Library/Application Support/io.github.skyiimaple.wisp`；Windows 为 `%APPDATA%\io.github.skyiimaple.wisp`。首次在 macOS 启用 TUN 会请求一次管理员授权并自动备份原 DNS 到 `.original_dns/`。
 
-### 环境要求
+</details>
 
-- Node.js `>= 20` / pnpm
-- Rust 工具链（`cargo` / `rustc`）
+<details>
+<summary>打包、测试与代码检查</summary>
 
-### 安装依赖与准备内核
-
-```bash
-pnpm install
-
-# 下载当前系统对应的 Mihomo 内核与 Country.mmdb
-pnpm prepare:core
-
-# 如需同时准备 macOS Apple Silicon 与 Windows x64 内核：
-pnpm prepare:core:all
-```
-
-### 本地开发与打包
-
-```bash
-pnpm tauri dev                       # 启动桌面端开发模式
-pnpm tauri build                     # 全目标打包
-pnpm tauri build --bundles app       # macOS 仅打 .app 应用包
-```
-
-## 测试与代码检查
+<br />
 
 | 命令                                                                             | 说明                               |
 | -------------------------------------------------------------------------------- | ---------------------------------- |
+| `pnpm tauri build`                                                               | 全目标打包                         |
+| `pnpm tauri build --bundles app`                                                 | macOS 仅打 `.app` 应用包           |
 | `pnpm test`                                                                      | 运行 Vitest 前端单元与场景测试     |
 | `pnpm build`                                                                     | 运行 TypeScript 类型检查与前端构建 |
 | `cargo test --manifest-path src-tauri/Cargo.toml`                                | 运行 Rust 单元测试                 |
 | `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` | 运行 Rust Clippy 静态检查          |
 
-## 数据目录与使用提示
-
-- **macOS**：`~/Library/Application Support/io.github.skyiimaple.wisp`
-- **Windows**：`%APPDATA%\io.github.skyiimaple.wisp`
-
-> **macOS TUN 说明**：首次启用 TUN 虚拟网卡时会请求一次管理员授权，为应用数据目录下的 `bin/mihomo` 副本赋予 `setuid` 权限；开启期间会备份原 DNS 到 `.original_dns/` 并在关闭或退出时自动还原。
+</details>
 
 ## 开源致谢
 
-本应用捆绑使用了以下开源组件，详见 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)：
-
-- **Mihomo (Clash Meta)**：<https://github.com/MetaCubeX/mihomo>（GPL-3.0）
-- **Meta Rules Data (`Country.mmdb`)**：<https://github.com/MetaCubeX/meta-rules-dat>
+- [Mihomo (Clash Meta)](https://github.com/MetaCubeX/mihomo)（GPL-3.0） · [Meta Rules Data (`Country.mmdb`)](https://github.com/MetaCubeX/meta-rules-dat) · 完整声明见 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)
